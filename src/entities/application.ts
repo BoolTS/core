@@ -39,7 +39,6 @@ import type {
 import type { TConstructor } from "../utils";
 
 import { ETimeUnit, add as TimeAdd } from "@bool-ts/date-time";
-import { serve } from "bun";
 import { parse as QsParse } from "qs";
 import { Objects } from "../constants";
 import {
@@ -231,7 +230,7 @@ export class Application<TRootClass extends Object = Object> {
      * @param port
      */
     public async listen() {
-        const server = serve<TWebSocketUpgradeData>({
+        const server = Bun.serve<TWebSocketUpgradeData>({
             port: this.options.port,
             idleTimeout:
                 typeof this.options.idleTimeoutInSeconds !== "number" ||
