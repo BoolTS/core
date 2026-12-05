@@ -18,13 +18,12 @@ export declare class Application<TRootClass extends Object = Object> {
      */
     useValidator(validator: ICustomValidator): void;
     /**
-     *
+     * Start app and await all reloads.
      * @returns
      */
     preLaunch(): Promise<NonNullable<TPreLaunch>>;
     /**
      * Start listen app on a port
-     * @param port
      */
     listen(): Promise<void>;
     /**

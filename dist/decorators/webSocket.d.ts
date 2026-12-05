@@ -8,10 +8,10 @@ export type TWebSocketHttpRouteMetadata = {
     descriptor: PropertyDescriptor;
     argumentsMetadata: TArgumentsMetadataCollection;
 };
-export type TWebSocketUpgradeData = {
+export type TWebSocketUpgradeData<T extends Record<string, unknown> = Record<string, unknown>> = {
     pathname: string;
     method: string;
-    query: Record<string, unknown>;
+    data: T;
 };
 export type TWebSocketHttpMetadata = TWebSocketHttpRouteMetadata[];
 export type TWebSocketMetadata = Required<{

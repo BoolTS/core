@@ -179,7 +179,7 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
+     * Start app and await all reloads.
      * @returns
      */
     public async preLaunch(): Promise<NonNullable<TPreLaunch>> {
@@ -227,7 +227,6 @@ export class Application<TRootClass extends Object = Object> {
 
     /**
      * Start listen app on a port
-     * @param port
      */
     public async listen() {
         const server = Bun.serve<TWebSocketUpgradeData>({

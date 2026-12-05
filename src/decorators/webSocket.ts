@@ -13,10 +13,10 @@ export type TWebSocketHttpRouteMetadata = {
     argumentsMetadata: TArgumentsMetadataCollection;
 };
 
-export type TWebSocketUpgradeData = {
+export type TWebSocketUpgradeData<T extends Record<string, unknown> = Record<string, unknown>> = {
     pathname: string;
     method: string;
-    query: Record<string, unknown>;
+    data: T;
 };
 
 export type TWebSocketHttpMetadata = TWebSocketHttpRouteMetadata[];
@@ -32,17 +32,21 @@ const upgradeHandlerSymbol = Symbol("__bool:webSocket.upgrade__");
 const upgradeHandler = (
     server: Server<TWebSocketUpgradeData>,
     request: Request,
-    query: Record<string, unknown>
+    data: Record<string, unknown>
 ) => {
     const url = new URL(request.url);
 
-    return server.upgrade(request, {
-        data: {
-            method: request.method.toUpperCase(),
-            pathname: url.pathname,
-            query: query
-        }
-    });
+    return server.upgrade(
+        request,
+        Object.freeze({
+            headers: request.headers,
+            data: Object.freeze({
+                method: request.method.toUpperCase(),
+                pathname: url.pathname,
+                data: data
+            })
+        })
+    );
 };
 
 export const WebSocket =
