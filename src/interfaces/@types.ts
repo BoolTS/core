@@ -8,6 +8,7 @@ import type { IInterceptor } from "./interceptor";
 import type { IMiddleware } from "./middleware";
 
 import { parse as QsParse } from "qs";
+import type { IWebSocket } from "./webSocket";
 
 export type THandlerMetadata<
     TClass extends Object = Object,
@@ -46,6 +47,12 @@ export type TCloseInterceptorHandlers = THandlerMetadata<
     NonNullable<IInterceptor["close"]>
 >[];
 
+export type TWebSocketHandlers = THandlerMetadata<
+    IWebSocket,
+    "upgrade",
+    NonNullable<IWebSocket["upgrade"]>
+>[];
+
 export type TControllerHandlers = THttpRouteModel[];
 
 export type TStartMiddlewaresPipe = {
@@ -78,13 +85,19 @@ export type TControllerPipe = {
     handlers?: undefined;
 };
 
+export type TWebSocketPipe = {
+    type: "WEBSOCKET";
+    handlers?: undefined;
+};
+
 export type TPipesEnforcerUnion =
     | TStartMiddlewaresPipe
     | TEndMiddlewaresPipe
     | TGuardsPipe
     | TOpenInterceptorsPipe
     | TCloseInterceptorsPipe
-    | TControllerPipe;
+    | TControllerPipe
+    | TWebSocketPipe;
 
 export type TParamsType = Record<string, string>;
 
@@ -151,12 +164,6 @@ export type TResolutedOptions = Readonly<{
         closeInterceptors: "FIFO" | "FILO";
     }>;
 }>;
-
-export type TWebSocketUpgradeData = {
-    pathname: string;
-    method: string;
-    query: Record<string, unknown>;
-};
 
 export type TPreLaunch =
     | undefined

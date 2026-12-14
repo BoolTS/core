@@ -16,6 +16,7 @@ import type {
     IGuard,
     IInterceptor,
     IMiddleware,
+    IWebSocket,
     TApplicationOptions,
     TCloseInterceptorHandlers,
     TCloseInterceptorsPipe,
@@ -85,6 +86,7 @@ import { ValidationFailed } from "./validationFailed";
 import { WebSocketRoute } from "./webSocketRoute";
 import { WebSocketRouter } from "./webSocketRouter";
 import { WebSocketRouterGroup } from "./webSocketRouterGroup";
+import type { TWebSocketPipe } from "../interfaces/@types";
 
 export class Application<TRootClass extends Object = Object> {
     #preLaunchData: TPreLaunch;
@@ -714,7 +716,6 @@ export class Application<TRootClass extends Object = Object> {
         server,
         context,
         url,
-        query,
         method,
         responseHeaders,
         httpRouterGroup,
@@ -752,6 +753,8 @@ export class Application<TRootClass extends Object = Object> {
             );
 
             if (routeResult) {
+                context.set(routeModelArgsKey, routeResult.model);
+
                 const authResult = await this.#pipesEnforcer({
                     type: "GUARDS",
                     handlers: routeResult.guardHandlers,
@@ -768,17 +771,23 @@ export class Application<TRootClass extends Object = Object> {
                         })
                     );
                 } else {
-                    context.set(routeModelArgsKey, routeResult.model);
-
                     await this.#pipesEnforcer({
                         type: "OPEN_INTERCEPTORS",
                         handlers: routeResult.openInterceptorHandlers,
                         context: context
                     });
 
-                    const upgradeExecution = await routeResult.model.func(
-                        ...[server, request, query]
-                    );
+                    const upgradeExecution = server.upgrade(request, {
+                        headers: request.headers,
+                        data: {
+                            method: request.method.toUpperCase(),
+                            pathname: url.pathname,
+                            data: await this.#pipesEnforcer({
+                                type: "WEBSOCKET",
+                                context: context
+                            })
+                        }
+                    });
 
                     await this.#pipesEnforcer({
                         type: "CLOSE_INTERCEPTORS",
@@ -797,7 +806,6 @@ export class Application<TRootClass extends Object = Object> {
                         upgradeResult = undefined;
                     }
                 }
-            } else {
             }
 
             await this.#pipesEnforcer({
@@ -1153,10 +1161,8 @@ export class Application<TRootClass extends Object = Object> {
 
         //#region [Middleware(s)]
         if (middlewares) {
-            const middlwareChecker = (
-                instance: unknown,
-                ofClass: unknown
-            ): ofClass is IMiddleware => !!instance;
+            const middlwareChecker = (instance: unknown, _: unknown): _ is IMiddleware =>
+                !!instance;
 
             for (const middleware of middlewares) {
                 const instance = injector.get<IMiddleware>(middleware);
@@ -1198,8 +1204,7 @@ export class Application<TRootClass extends Object = Object> {
 
         //#region [Guard(s)]
         if (guards) {
-            const guardChecker = (instance: unknown, ofClass: unknown): ofClass is IGuard =>
-                !!instance;
+            const guardChecker = (instance: unknown, _: unknown): _ is IGuard => !!instance;
 
             for (const guard of guards) {
                 const instance = injector.get<IGuard>(guard);
@@ -1225,10 +1230,8 @@ export class Application<TRootClass extends Object = Object> {
 
         //#region [Interceptor(s)]
         if (interceptors) {
-            const interceptorChecker = (
-                instance: unknown,
-                ofClass: unknown
-            ): ofClass is IInterceptor => !!instance;
+            const interceptorChecker = (instance: unknown, _: unknown): _ is IInterceptor =>
+                !!instance;
 
             for (const interceptor of interceptors) {
                 const instance = injector.get<IInterceptor>(interceptor);
@@ -1457,10 +1460,8 @@ export class Application<TRootClass extends Object = Object> {
 
         //#region [Middleware(s)]
         if (middlewares) {
-            const middlwareChecker = (
-                instance: unknown,
-                ofClass: unknown
-            ): ofClass is IMiddleware => !!instance;
+            const middlwareChecker = (instance: unknown, _: unknown): _ is IMiddleware =>
+                !!instance;
 
             for (const middleware of middlewares) {
                 const instance = injector.get<IMiddleware>(middleware);
@@ -1502,8 +1503,7 @@ export class Application<TRootClass extends Object = Object> {
 
         //#region [Guard(s)]
         if (guards) {
-            const guardChecker = (instance: unknown, ofClass: unknown): ofClass is IGuard =>
-                !!instance;
+            const guardChecker = (instance: unknown, _: unknown): _ is IGuard => !!instance;
 
             for (const guard of guards) {
                 const instance = injector.get<IGuard>(guard);
@@ -1529,10 +1529,8 @@ export class Application<TRootClass extends Object = Object> {
 
         //#region [Interceptor(s)]
         if (interceptors) {
-            const interceptorChecker = (
-                instance: unknown,
-                ofClass: unknown
-            ): ofClass is IInterceptor => !!instance;
+            const interceptorChecker = (instance: unknown, _: unknown): _ is IInterceptor =>
+                !!instance;
 
             for (const interceptor of interceptors) {
                 const instance = injector.get<IInterceptor>(interceptor);
@@ -1807,7 +1805,7 @@ export class Application<TRootClass extends Object = Object> {
             throw Error(`[${webSocketConstructor.name}] is not a websocket route.`);
         }
 
-        const webSocket = injector.get(webSocketConstructor);
+        const webSocket = injector.get<IWebSocket | undefined>(webSocketConstructor);
 
         if (!webSocket) {
             throw Error("Can not initialize webSocket.");
@@ -1819,7 +1817,7 @@ export class Application<TRootClass extends Object = Object> {
         ) || {
             prefix: "/",
             events: [],
-            http: []
+            httpMetadata: []
         };
 
         const fullPrefix = `/${prefix}/${webSocketMetadata.prefix}`;
@@ -1832,15 +1830,14 @@ export class Application<TRootClass extends Object = Object> {
             closeInterceptorHandlers: closeInterceptorHandlers
         });
 
-        for (const httpMetadata of webSocketMetadata.http) {
-            if (typeof httpMetadata.descriptor?.value !== "function") {
-                continue;
-            }
-
+        for (const httpMetadata of webSocketMetadata.httpMetadata) {
             const route = router.route({
                 alias: httpMetadata.path
             });
-            const handler = httpMetadata.descriptor.value.bind(webSocket);
+            const handler = !httpMetadata.descriptor
+                ? () => undefined
+                : httpMetadata.descriptor.value.bind(webSocket);
+
             const httpRouteModel = Object.freeze({
                 class: webSocketConstructor,
                 funcName: httpMetadata.methodName,
@@ -1917,6 +1914,11 @@ export class Application<TRootClass extends Object = Object> {
             context: Context;
         }
     ): Promise<undefined>;
+    async #pipesEnforcer(
+        data: TWebSocketPipe & {
+            context: Context;
+        }
+    ): Promise<unknown>;
     async #pipesEnforcer({
         type,
         handlers,
@@ -2331,6 +2333,96 @@ export class Application<TRootClass extends Object = Object> {
             context.set(responseBodyArgsKey, await controllerAction(...controllerActionArguments), {
                 isStatic: false
             });
+        } else if (type === "WEBSOCKET") {
+            if (!routeModel) {
+                return;
+            }
+
+            const webSocketUpgradeArguments: any[] = [];
+            const {
+                func: upgradeAction,
+                funcName: upgradeActionName,
+                argumentsMetadata: upgradeArgumentsMetadata
+            } = routeModel;
+
+            for (const [, argMetadata] of Object.entries(upgradeArgumentsMetadata)) {
+                switch (argMetadata.type) {
+                    case requestArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = request;
+                        break;
+                    case requestBodyArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = !argMetadata.validationSchema
+                            ? await request?.[argMetadata.parser]()
+                            : await this.#argumentsResolver({
+                                  context: context,
+                                  data: await request?.[argMetadata.parser](),
+                                  validationSchema: argMetadata.validationSchema,
+                                  argumentIndex: argMetadata.index,
+                                  funcName: upgradeActionName
+                              });
+                        break;
+                    case contextArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = !argMetadata.key
+                            ? context
+                            : context.get(argMetadata.key);
+                        break;
+                    case requestHeadersArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = !argMetadata.validationSchema
+                            ? requestHeaders
+                            : await this.#argumentsResolver({
+                                  context: context,
+                                  data: requestHeaders?.toJSON(),
+                                  validationSchema: argMetadata.validationSchema,
+                                  argumentIndex: argMetadata.index,
+                                  funcName: upgradeActionName
+                              });
+                        break;
+                    case requestHeaderArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = !argMetadata.validationSchema
+                            ? requestHeaders?.get(argMetadata.key) || undefined
+                            : await this.#argumentsResolver({
+                                  context: context,
+                                  data: requestHeaders?.get(argMetadata.key) || undefined,
+                                  validationSchema: argMetadata.validationSchema,
+                                  argumentIndex: argMetadata.index,
+                                  funcName: upgradeActionName
+                              });
+                        break;
+                    case responseHeadersArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = responseHeaders;
+                        break;
+                    case paramArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = !argMetadata.validationSchema
+                            ? parameters?.[argMetadata.key] || undefined
+                            : await this.#argumentsResolver({
+                                  context: context,
+                                  data: parameters?.[argMetadata.key] || undefined,
+                                  validationSchema: argMetadata.validationSchema,
+                                  argumentIndex: argMetadata.index,
+                                  funcName: upgradeActionName
+                              });
+                        break;
+                    case routeModelArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = routeModel;
+                        break;
+                    case httpServerArgsKey:
+                        webSocketUpgradeArguments[argMetadata.index] = httpServer;
+                        break;
+                    default:
+                        webSocketUpgradeArguments[argMetadata.index] = !argMetadata.validationSchema
+                            ? context.get(argMetadata.type)
+                            : await this.#argumentsResolver({
+                                  context: context,
+                                  data: context.get(argMetadata.type),
+                                  validationSchema: argMetadata.validationSchema,
+                                  argumentIndex: argMetadata.index,
+                                  funcName: upgradeActionName
+                              });
+                        break;
+                }
+            }
+
+            return await upgradeAction(...webSocketUpgradeArguments);
         }
 
         return;

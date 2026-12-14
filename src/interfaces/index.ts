@@ -18,8 +18,7 @@ export type {
     TStartMiddlewareHandlers,
     TStartMiddlewaresPipe,
     TStaticMap,
-    TValidator,
-    TWebSocketUpgradeData
+    TValidator
 } from "./@types";
 export type { IContainer } from "./container";
 export type { IContext, TContextOptions } from "./context";
