@@ -14,7 +14,7 @@ export const inferStatusText = (httpCode: number): string => {
 
 type TCallable = <T>(...args: T[]) => unknown;
 
-export const hasCallSignature = (value: any): value is TCallable => {
+export const hasCallSignature = (value: unknown): value is TCallable => {
     return (
         typeof value === "function" &&
         !(

@@ -1,5 +1,5 @@
 import type { TServerErrorStatuses } from "../constants";
-export declare class HttpServerError<T = any> extends Error {
+export declare class HttpServerError<T = unknown> extends Error {
     readonly httpCode: TServerErrorStatuses;
     readonly message: string;
     readonly data: T | undefined;

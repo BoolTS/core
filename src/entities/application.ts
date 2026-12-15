@@ -77,6 +77,7 @@ import {
     HttpServerError,
     jsonErrorInfer
 } from "../http";
+import type { TWebSocketPipe } from "../interfaces/@types";
 import { ansiText, hasCallSignature, inferStatusText, isWebSocketUpgrade } from "../utils";
 import { Context } from "./context";
 import { HttpRouter } from "./httpRouter";
@@ -86,7 +87,6 @@ import { ValidationFailed } from "./validationFailed";
 import { WebSocketRoute } from "./webSocketRoute";
 import { WebSocketRouter } from "./webSocketRouter";
 import { WebSocketRouterGroup } from "./webSocketRouterGroup";
-import type { TWebSocketPipe } from "../interfaces/@types";
 
 export class Application<TRootClass extends Object = Object> {
     #preLaunchData: TPreLaunch;
@@ -2246,7 +2246,7 @@ export class Application<TRootClass extends Object = Object> {
                 return;
             }
 
-            const controllerActionArguments: any[] = [];
+            const controllerActionArguments: unknown[] = [];
             const {
                 func: controllerAction,
                 funcName: controllerActionName,
@@ -2338,7 +2338,7 @@ export class Application<TRootClass extends Object = Object> {
                 return;
             }
 
-            const webSocketUpgradeArguments: any[] = [];
+            const webSocketUpgradeArguments: unknown[] = [];
             const {
                 func: upgradeAction,
                 funcName: upgradeActionName,

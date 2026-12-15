@@ -1,9 +1,9 @@
 import type { TArgumentsMetadataCollection } from "../decorators/arguments";
 import type { THttpMethods } from "../http";
 export type THttpRouteModel<T = unknown> = Readonly<{
-    class: new (...args: Array<any>) => T;
+    class: new (...args: Array<unknown>) => T;
     funcName: string | symbol;
-    func: (...args: Array<any>) => unknown;
+    func: (...args: Array<unknown>) => unknown;
     argumentsMetadata: TArgumentsMetadataCollection;
 }>;
 export declare class HttpRoute {
@@ -68,9 +68,9 @@ export declare class HttpRoute {
     connect({ model }: {
         model: THttpRouteModel;
     }): this | Map<THttpMethods, Readonly<{
-        class: new (...args: Array<any>) => unknown;
+        class: new (...args: Array<unknown>) => unknown;
         funcName: string | symbol;
-        func: (...args: Array<any>) => unknown;
+        func: (...args: Array<unknown>) => unknown;
         argumentsMetadata: TArgumentsMetadataCollection;
     }>>;
     /**
@@ -81,9 +81,9 @@ export declare class HttpRoute {
     options({ model }: {
         model: THttpRouteModel;
     }): this | Map<THttpMethods, Readonly<{
-        class: new (...args: Array<any>) => unknown;
+        class: new (...args: Array<unknown>) => unknown;
         funcName: string | symbol;
-        func: (...args: Array<any>) => unknown;
+        func: (...args: Array<unknown>) => unknown;
         argumentsMetadata: TArgumentsMetadataCollection;
     }>>;
     /**
@@ -94,9 +94,9 @@ export declare class HttpRoute {
     trace({ model }: {
         model: THttpRouteModel;
     }): this | Map<THttpMethods, Readonly<{
-        class: new (...args: Array<any>) => unknown;
+        class: new (...args: Array<unknown>) => unknown;
         funcName: string | symbol;
-        func: (...args: Array<any>) => unknown;
+        func: (...args: Array<unknown>) => unknown;
         argumentsMetadata: TArgumentsMetadataCollection;
     }>>;
     /**
@@ -107,9 +107,9 @@ export declare class HttpRoute {
     patch({ model }: {
         model: THttpRouteModel;
     }): this | Map<THttpMethods, Readonly<{
-        class: new (...args: Array<any>) => unknown;
+        class: new (...args: Array<unknown>) => unknown;
         funcName: string | symbol;
-        func: (...args: Array<any>) => unknown;
+        func: (...args: Array<unknown>) => unknown;
         argumentsMetadata: TArgumentsMetadataCollection;
     }>>;
     /**

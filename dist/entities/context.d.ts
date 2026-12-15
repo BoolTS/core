@@ -6,9 +6,9 @@ export declare class Context implements IContext {
     constructor(...contexts: Array<Context>);
     get<T = unknown>(key: symbol, options?: TContextOptions): T;
     has(key: symbol, options?: TContextOptions): boolean;
-    set(key: symbol, value: any, options?: TContextOptions): this;
+    set(key: symbol, value: unknown, options?: TContextOptions): this;
     setOptions(options: TContextOptions): this;
-    get staticEntries(): [symbol, any][];
-    get dynamicEntries(): [symbol, any][];
+    get staticEntries(): [symbol, unknown][];
+    get dynamicEntries(): [symbol, unknown][];
 }
 export default Context;

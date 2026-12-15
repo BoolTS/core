@@ -2,7 +2,7 @@ import type { TServerErrorStatuses } from "../constants";
 
 import { inferStatusText } from "../utils";
 
-export class HttpServerError<T = any> extends Error {
+export class HttpServerError<T = unknown> extends Error {
     public readonly httpCode: TServerErrorStatuses;
     public readonly message: string;
     public readonly data: T | undefined;

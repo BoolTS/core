@@ -19,7 +19,7 @@ export const httpMethods: Array<THttpMethods> = [
 export const httpMethodsStandardization = (method: string): method is THttpMethods =>
     !!httpMethods.find((httpMethod) => httpMethod === method);
 
-export const jsonErrorInfer = (data: any, headers: Headers = new Headers()) => {
+export const jsonErrorInfer = (data: unknown, headers: Headers = new Headers()) => {
     headers.set("Content-Type", "application/json");
 
     if (data instanceof HttpClientError || data instanceof HttpServerError) {

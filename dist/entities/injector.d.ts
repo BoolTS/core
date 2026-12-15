@@ -1,9 +1,9 @@
 import "reflect-metadata";
-type TDefinition<T = any> = {
-    new (...args: any[]): T;
+type TDefinition<T = unknown> = {
+    new (...args: unknown[]): T;
 } | string | symbol;
 interface IInjector {
-    set(key: TDefinition, value: any): void;
+    set(key: TDefinition, value: unknown): void;
     get<T>(definition: TDefinition): T | undefined;
 }
 export declare class Injector implements IInjector {
@@ -23,7 +23,7 @@ export declare class Injector implements IInjector {
      * @param key
      * @param value
      */
-    set(key: TDefinition, value: any): void;
-    get entries(): [string | symbol | Function, any][];
+    set(key: TDefinition, value: unknown): void;
+    get entries(): [string | symbol | Function, unknown][];
 }
 export default Injector;

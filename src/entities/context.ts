@@ -1,8 +1,8 @@
 import type { IContext, TContextOptions } from "../interfaces";
 
 export class Context implements IContext {
-    private readonly _staticMap = new Map<symbol, any>();
-    private readonly _dynamicMap = new Map<symbol, any>();
+    private readonly _staticMap = new Map<symbol, unknown>();
+    private readonly _dynamicMap = new Map<symbol, unknown>();
 
     private _options?: TContextOptions = undefined;
 
@@ -37,7 +37,7 @@ export class Context implements IContext {
         return !temporaryOptions?.isStatic ? this._dynamicMap.has(key) : this._staticMap.has(key);
     }
 
-    set(key: symbol, value: any, options?: TContextOptions) {
+    set(key: symbol, value: unknown, options?: TContextOptions) {
         const temporaryOptions = {
             ...this._options,
             ...options

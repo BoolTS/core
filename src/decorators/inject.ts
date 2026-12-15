@@ -7,7 +7,7 @@ export const Inject =
         definition: T | string | symbol
     ) =>
     (target: K, _methodName: string | symbol | undefined, parameterIndex: number) => {
-        const designParameterTypes: any[] = Reflect.getMetadata(injectKey, target) || [];
+        const designParameterTypes: unknown[] = Reflect.getMetadata(injectKey, target) || [];
 
         designParameterTypes[parameterIndex] = definition;
 

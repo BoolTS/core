@@ -2,9 +2,9 @@ import type { TArgumentsMetadataCollection } from "../decorators/arguments";
 import type { THttpMethods } from "../http";
 
 export type THttpRouteModel<T = unknown> = Readonly<{
-    class: new (...args: Array<any>) => T;
+    class: new (...args: Array<unknown>) => T;
     funcName: string | symbol;
-    func: (...args: Array<any>) => unknown;
+    func: (...args: Array<unknown>) => unknown;
     argumentsMetadata: TArgumentsMetadataCollection;
 }>;
 

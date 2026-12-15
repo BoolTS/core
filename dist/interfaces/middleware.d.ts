@@ -1,4 +1,4 @@
-export interface IMiddleware<T = any, K = any> {
-    start?(...args: any[]): T;
-    end?(...args: any[]): K;
+export interface IMiddleware<T = unknown, K = unknown> {
+    start?(...args: unknown[]): T | Promise<T>;
+    end?(...args: unknown[]): K | Promise<K>;
 }

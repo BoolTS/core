@@ -13,7 +13,7 @@ export type TGroupElementModel<TFuncName extends keyof TClass, TClass extends Ob
 export type TBoolFactoryOptions = Required<{
     port: number;
 }> & Partial<{
-    config: Record<string | symbol, any> | (() => Record<string | symbol, any>);
+    config: Record<string | symbol, unknown> | (() => Record<string | symbol, unknown>);
     prefix: string;
     debug: boolean;
     log: Partial<{

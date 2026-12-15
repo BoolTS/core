@@ -30,19 +30,19 @@ export declare class HttpRouter {
     get pipes(): Readonly<{
         guardHandlers: Readonly<{
             class: import("..").IGuard;
-            func: (...args: any[]) => import("../interfaces").TGuardReturn;
+            func: (...args: unknown[]) => import("../interfaces").TGuardReturn;
             funcName: "enforce";
             argumentsMetadata: import("..").TArgumentsMetadataCollection;
         }>[];
         openInterceptorHandlers: Readonly<{
-            class: import("..").IInterceptor<any, any>;
-            func: (...args: any[]) => any;
+            class: import("..").IInterceptor<unknown, unknown>;
+            func: (...args: unknown[]) => unknown;
             funcName: "open";
             argumentsMetadata: import("..").TArgumentsMetadataCollection;
         }>[];
         closeInterceptorHandlers: Readonly<{
-            class: import("..").IInterceptor<any, any>;
-            func: (...args: any[]) => any;
+            class: import("..").IInterceptor<unknown, unknown>;
+            func: (...args: unknown[]) => unknown;
             funcName: "close";
             argumentsMetadata: import("..").TArgumentsMetadataCollection;
         }>[];

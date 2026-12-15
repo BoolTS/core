@@ -1,3 +1,3 @@
-export interface IWebSocket<T = any> {
-    upgrade?(...args: Array<unknown>): Promise<T> | T;
+export interface IWebSocket<T = unknown> {
+    upgrade?(...args: unknown[]): T | Promise<T>;
 }

@@ -54,7 +54,7 @@ export type TParamsType = Record<string, string>;
 export type TApplicationOptions<AllowedMethods extends Array<THttpMethods> = Array<THttpMethods>> = Required<{
     port: number;
 }> & Partial<{
-    config: Record<string | symbol, any> | (() => Record<string | symbol, any>);
+    config: Record<string | symbol, unknown> | (() => Record<string | symbol, unknown>);
     idleTimeoutInSeconds: number;
     prefix: string;
     debug: boolean;

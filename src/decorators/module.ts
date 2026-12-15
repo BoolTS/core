@@ -11,7 +11,7 @@ import {
     webSocketKey
 } from "../constants/keys";
 
-type TInstances = Array<new (...args: any[]) => any>;
+type TInstances = Array<new (...args: unknown[]) => unknown>;
 type TLoaders<TConfig extends {} = {}> = Record<
     string | symbol,
     (args: { config: TConfig }) => [string | symbol, unknown] | Promise<[string | symbol, unknown]>

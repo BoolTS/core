@@ -6,7 +6,7 @@ export type TRoute = {
     path: string;
     httpMethod: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
     methodName: string;
-    descriptor: TypedPropertyDescriptor<any>;
+    descriptor: TypedPropertyDescriptor<unknown>;
     argumentsMetadata: TArgumentsMetadataCollection;
 };
 

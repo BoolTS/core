@@ -9,15 +9,15 @@ import {
     webSocketKey
 } from "../constants/keys";
 
-type TDefinition<T = any> = { new (...args: any[]): T } | string | symbol;
+type TDefinition<T = unknown> = { new (...args: unknown[]): T } | string | symbol;
 
 interface IInjector {
-    set(key: TDefinition, value: any): void;
+    set(key: TDefinition, value: unknown): void;
     get<T>(definition: TDefinition): T | undefined;
 }
 
 export class Injector implements IInjector {
-    private readonly _mapper: Map<Function | string | symbol, any> = new Map();
+    private readonly _mapper: Map<Function | string | symbol, unknown> = new Map();
 
     /**
      *
@@ -62,8 +62,9 @@ export class Injector implements IInjector {
         }
 
         // Initialize dependencies injection
-        const dependencies: any[] = Reflect.getOwnMetadata(injectKey, definition) || [];
-        const injections: any[] = dependencies.map((dependency) => this.get(dependency));
+        const dependencies: TDefinition<unknown>[] =
+            Reflect.getOwnMetadata(injectKey, definition) || [];
+        const injections: unknown[] = dependencies.map((dependency) => this.get(dependency));
         const instance = new definition(...injections);
 
         this._mapper.set(definition, instance);
@@ -76,7 +77,7 @@ export class Injector implements IInjector {
      * @param key
      * @param value
      */
-    set(key: TDefinition, value: any) {
+    set(key: TDefinition, value: unknown) {
         if (this._mapper.has(key)) {
             throw Error(`${String(key)} already exists in injector collection.`);
         }
