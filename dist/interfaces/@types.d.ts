@@ -7,6 +7,7 @@ import type { IGuard } from "./guard";
 import type { IInterceptor } from "./interceptor";
 import type { IMiddleware } from "./middleware";
 import { parse as QsParse } from "qs";
+import type { IWebSocket } from "./webSocket";
 export type THandlerMetadata<TClass extends Object = Object, TFuncName extends keyof TClass = keyof TClass, TFunc = TClass[TFuncName]> = Readonly<{
     class: TClass;
     func: TFunc;
@@ -18,6 +19,7 @@ export type TEndMiddlewareHandlers = THandlerMetadata<IMiddleware, "end", NonNul
 export type TGuardHandlers = THandlerMetadata<IGuard, "enforce", NonNullable<IGuard["enforce"]>>[];
 export type TOpenInterceptorHandlers = THandlerMetadata<IInterceptor, "open", NonNullable<IInterceptor["open"]>>[];
 export type TCloseInterceptorHandlers = THandlerMetadata<IInterceptor, "close", NonNullable<IInterceptor["close"]>>[];
+export type TWebSocketHandlers = THandlerMetadata<IWebSocket, "upgrade", NonNullable<IWebSocket["upgrade"]>>[];
 export type TControllerHandlers = THttpRouteModel[];
 export type TStartMiddlewaresPipe = {
     type: "START_MIDDLEWARES";
@@ -43,7 +45,11 @@ export type TControllerPipe = {
     type: "CONTROLLER";
     handlers?: undefined;
 };
-export type TPipesEnforcerUnion = TStartMiddlewaresPipe | TEndMiddlewaresPipe | TGuardsPipe | TOpenInterceptorsPipe | TCloseInterceptorsPipe | TControllerPipe;
+export type TWebSocketPipe = {
+    type: "WEBSOCKET";
+    handlers?: undefined;
+};
+export type TPipesEnforcerUnion = TStartMiddlewaresPipe | TEndMiddlewaresPipe | TGuardsPipe | TOpenInterceptorsPipe | TCloseInterceptorsPipe | TControllerPipe | TWebSocketPipe;
 export type TParamsType = Record<string, string>;
 export type TApplicationOptions<AllowedMethods extends Array<THttpMethods> = Array<THttpMethods>> = Required<{
     port: number;
@@ -99,11 +105,6 @@ export type TResolutedOptions = Readonly<{
         closeInterceptors: "FIFO" | "FILO";
     }>;
 }>;
-export type TWebSocketUpgradeData = {
-    pathname: string;
-    method: string;
-    query: Record<string, unknown>;
-};
 export type TPreLaunch = undefined | Readonly<{
     startMiddlewareHandlers: TStartMiddlewareHandlers;
     endMiddlewareHandlers: TEndMiddlewareHandlers;

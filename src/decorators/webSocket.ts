@@ -2,7 +2,7 @@ import type { TConstructor } from "../utils";
 import type { TArgumentsMetadataCollection } from "./arguments";
 import type { TWebSocketEventMetadata } from "./webSocketEvent";
 
-import { webSocketEventKey, webSocketKey } from "../constants/keys";
+import { argumentsKey, webSocketEventKey, webSocketKey } from "../constants/keys";
 
 export type TWebSocketHttpRouteMetadata = {
     path: string;
@@ -37,20 +37,23 @@ export const WebSocket =
 
         const descriptor = Object.getOwnPropertyDescriptor(target.prototype, "upgrade");
 
+        const argumentsMetadata: TArgumentsMetadataCollection =
+            Reflect.getOwnMetadata(argumentsKey, target, "upgrade") || {};
+
         const httpMetadata: TWebSocketHttpMetadata = [
             {
                 path: "/",
                 httpMethod: "GET",
                 methodName: "upgrade",
                 descriptor: descriptor,
-                argumentsMetadata: {}
+                argumentsMetadata: argumentsMetadata
             },
             {
                 path: "/",
                 httpMethod: "POST",
                 methodName: "upgrade",
                 descriptor: descriptor,
-                argumentsMetadata: {}
+                argumentsMetadata: argumentsMetadata
             }
         ];
 
