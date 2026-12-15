@@ -5,7 +5,7 @@ import { guardKey } from "../constants/keys";
 export type TGuardMetadata = undefined;
 
 export const Guard =
-    <T extends TConstructor<Object>>() =>
+    <T extends TConstructor>() =>
     (target: T) => {
         if (!("enforce" in target.prototype) || typeof target.prototype.enforce !== "function") {
             return;

@@ -19,7 +19,7 @@ export type TWebSocketUpgradeData<T extends unknown = unknown> = {
     method: string;
     data: T;
 };
-export declare const WebSocket: <T extends TConstructor<Object>>(args?: Partial<{
+export declare const WebSocket: <T extends TConstructor>(args?: Partial<{
     prefix: string;
 }>) => (target: T) => void;
 export default WebSocket;

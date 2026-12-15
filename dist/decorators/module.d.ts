@@ -1,5 +1,5 @@
 import type { TConstructor } from "../utils";
-type TInstances = Array<new (...args: unknown[]) => unknown>;
+type TInstances = Array<TConstructor>;
 type TLoaders<TConfig extends {} = {}> = Record<string | symbol, (args: {
     config: TConfig;
 }) => [string | symbol, unknown] | Promise<[string | symbol, unknown]>>;
@@ -29,5 +29,5 @@ export type TModuleMetadata<TConfig extends {} = {}> = Partial<{
     interceptors: TInstances;
     webSockets: TInstances;
 }> | undefined;
-export declare const Module: <TConfig extends {} = {}, K extends TConstructor<Object> = TConstructor<Object>>(args?: TModuleOptions<TConfig>) => (target: K) => void;
+export declare const Module: <TConfig extends {} = {}, K extends TConstructor = TConstructor>(args?: TModuleOptions<TConfig>) => (target: K) => void;
 export default Module;

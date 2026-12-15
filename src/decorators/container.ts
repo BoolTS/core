@@ -27,11 +27,11 @@ export type TContainerOptions<TConfig extends {} = {}> =
           prefix: string;
           loaders: TLoaders<TConfig>;
           config: TContainerConfig<TConfig>;
-          modules: Array<TConstructor<unknown>>;
-          dependencies: Array<TConstructor<unknown>>;
-          middlewares: Array<TConstructor<unknown>>;
-          guards: Array<TConstructor<unknown>>;
-          interceptors: Array<TConstructor<unknown>>;
+          modules: Array<TConstructor>;
+          dependencies: Array<TConstructor>;
+          middlewares: Array<TConstructor>;
+          guards: Array<TConstructor>;
+          interceptors: Array<TConstructor>;
       }>
     | undefined;
 
@@ -40,16 +40,16 @@ export type TContainerMetadata<TConfig extends {} = {}> =
           prefix: string;
           loaders: TLoaders<TConfig>;
           config: TContainerConfig<TConfig>;
-          modules: Array<TConstructor<unknown>>;
-          dependencies: Array<TConstructor<unknown>>;
-          middlewares: Array<TConstructor<unknown>>;
-          guards: Array<TConstructor<unknown>>;
-          interceptors: Array<TConstructor<unknown>>;
+          modules: Array<TConstructor>;
+          dependencies: Array<TConstructor>;
+          middlewares: Array<TConstructor>;
+          guards: Array<TConstructor>;
+          interceptors: Array<TConstructor>;
       }>
     | undefined;
 
 export const Container =
-    <TConfig extends {} = {}, K extends TConstructor<Object> = TConstructor<Object>>(
+    <TConfig extends {} = {}, K extends TConstructor = TConstructor>(
         args?: TContainerOptions<TConfig>
     ) =>
     (target: K) => {

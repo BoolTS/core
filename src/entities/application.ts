@@ -1042,7 +1042,7 @@ export class Application<TRootClass extends Object = Object> {
         options,
         extendInjector
     }: {
-        containerClass: TConstructor<unknown>;
+        containerClass: TConstructor;
         prefix?: string;
         options: Omit<TApplicationOptions, "prefix">;
         extendInjector?: Injector;
@@ -1334,7 +1334,7 @@ export class Application<TRootClass extends Object = Object> {
         extendInjector
     }: {
         prefix?: string;
-        moduleClass: TConstructor<unknown>;
+        moduleClass: TConstructor;
         options: Omit<TApplicationOptions, "prefix">;
         extendInjector?: Injector;
         startMiddlewareHandlers?: TStartMiddlewareHandlers;
@@ -1625,7 +1625,7 @@ export class Application<TRootClass extends Object = Object> {
         openInterceptorHandlers = [],
         closeInterceptorHandlers = []
     }: Readonly<{
-        controllerConstructor: TConstructor<unknown>;
+        controllerConstructor: TConstructor;
         injector?: Injector;
         prefix?: string;
         httpRouterGroup?: HttpRouterGroup;
@@ -1789,7 +1789,7 @@ export class Application<TRootClass extends Object = Object> {
         openInterceptorHandlers = [],
         closeInterceptorHandlers = []
     }: Readonly<{
-        webSocketConstructor: TConstructor<unknown>;
+        webSocketConstructor: TConstructor;
         webSocketHttpRouterGroup?: HttpRouterGroup;
         webSocketRouterGroup?: WebSocketRouterGroup;
         injector?: Injector;

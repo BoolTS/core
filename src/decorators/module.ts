@@ -11,7 +11,7 @@ import {
     webSocketKey
 } from "../constants/keys";
 
-type TInstances = Array<new (...args: unknown[]) => unknown>;
+type TInstances = Array<TConstructor>;
 type TLoaders<TConfig extends {} = {}> = Record<
     string | symbol,
     (args: { config: TConfig }) => [string | symbol, unknown] | Promise<[string | symbol, unknown]>
@@ -53,7 +53,7 @@ export type TModuleMetadata<TConfig extends {} = {}> =
     | undefined;
 
 export const Module =
-    <TConfig extends {} = {}, K extends TConstructor<Object> = TConstructor<Object>>(
+    <TConfig extends {} = {}, K extends TConstructor = TConstructor>(
         args?: TModuleOptions<TConfig>
     ) =>
     (target: K) => {

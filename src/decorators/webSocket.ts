@@ -27,7 +27,7 @@ export type TWebSocketUpgradeData<T extends unknown = unknown> = {
 };
 
 export const WebSocket =
-    <T extends TConstructor<Object>>(
+    <T extends TConstructor>(
         args?: Partial<{
             prefix: string;
         }>

@@ -9,7 +9,7 @@ export type TControllerMetadata = Required<{
 }>;
 
 export const Controller =
-    <T extends TConstructor<Object>>(prefix?: string) =>
+    <T extends TConstructor>(prefix?: string) =>
     (target: T) => {
         const metadata: TControllerMetadata = {
             prefix: !prefix?.startsWith("/") ? `/${prefix || ""}` : prefix,

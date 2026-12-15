@@ -5,7 +5,7 @@ import { middlewareKey } from "../constants/keys";
 export type TMiddlewareMetadata = undefined;
 
 export const Middleware =
-    <T extends TConstructor<Object>>() =>
+    <T extends TConstructor>() =>
     (target: T) => {
         const metadata: TMiddlewareMetadata = undefined;
 
