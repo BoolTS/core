@@ -1,157 +1,390 @@
-# BoolTS Core
+<div align="center">
 
-BoolTS Core is a powerful TypeScript framework designed to provide essential building blocks for modern web applications. It offers a robust foundation with features like HTTP handling, data validation, and metadata reflection. This framework is built specifically for the Bun runtime environment.
+# ⚡ BoolTS Core
 
-## Features
+**A decorator-based TypeScript framework for building HTTP and WebSocket servers on [Bun](https://bun.sh).**
 
-- **Bun Runtime**: Optimized for Bun's high-performance JavaScript runtime
-- **HTTP Handling**: Built-in support for HTTP requests and responses
-- **Data Validation**: Integration with Zod for type-safe data validation
-- **Metadata Reflection**: Support for runtime type information and metadata
-- **Decorators**: Rich set of decorators for extending functionality
-- **DateTime Handling**: Comprehensive date and time utilities
-- **Type Safety**: Full TypeScript support with strict type checking
+[![npm version](https://img.shields.io/npm/v/@bool-ts/core?color=f472b6&label=npm)](https://www.npmjs.com/package/@bool-ts/core)
+[![npm downloads](https://img.shields.io/npm/dm/@bool-ts/core?color=60a5fa)](https://www.npmjs.com/package/@bool-ts/core)
+[![license](https://img.shields.io/npm/l/@bool-ts/core?color=34d399)](https://github.com/BoolTS/core/blob/main/LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-Bun-fbf0df?logo=bun&logoColor=white)](https://bun.sh)
 
-## Prerequisites
+[Documentation](https://www.booljs.com) · [Quick start](#-quick-start) · [Benchmarks](#-benchmarks) · [Issues](https://github.com/BoolTS/core/issues)
 
-- [Bun](https://bun.sh/) (v1.0 or later)
-- Node.js (for development purposes)
+</div>
 
-## Installation
+## 🚀 Highlights of v2.5.0
+
+| Up to 290× | Up to 50× | Up to 14× |
+| :---: | :---: | :---: |
+| faster **404 lookup**<br>with 1,000 routes | faster **last-route lookup**<br>with 1,000 routes | faster **context reads** |
+
+<sub>Router and context micro-benchmarks against v2.4.3, not whole-request throughput. See [Benchmarks](#-benchmarks).</sub>
+
+## ✨ Features
+
+- 🎯 **Decorators** for controllers, routes, arguments, and dependency injection
+- 🧩 **Modules and containers** with prefixes, async config, and loaders
+- 🛡️ **Request pipeline** of middlewares, guards, and interceptors
+- 🔌 **WebSocket gateways** that share guards and interceptors with HTTP
+- ✅ **Bring your own validator**, such as Zod
+- 📁 **Static files**, CORS, and request logs built in
+
+## 📦 Installation
 
 ```bash
-# Using bun
 bun add @bool-ts/core
 ```
 
-## Documentation
+BoolTS runs on Bun; v2.5.0 is tested with Bun 1.5. Enable legacy decorators in `tsconfig.json`:
 
-For detailed documentation, please visit [https://www.booljs.com](https://www.booljs.com)
-
-## Quick Start
-
-Create a new project with the following structure:
-
-```typescript
-// helloWorld.controller.ts
-import { Controller, Get } from "@bool-ts/core";
-
-@Controller()
-export class HelloWorldController {
-    @Get()
-    sayHello() {
-        return "Hello, world!";
+```json
+{
+    "compilerOptions": {
+        "experimentalDecorators": true
     }
 }
 ```
 
-```typescript
-// helloWorld.module.ts
-import { Module } from "@bool-ts/core";
-import { HelloWorldController } from "./helloWorld.controller";
-
-@Module({
-    controllers: [HelloWorldController]
-})
-export class HelloWorldModule {}
-```
+## 🏁 Quick start
 
 ```typescript
 // index.ts
-import { BoolFactory } from "@bool-ts/core";
-import { HelloWorldModule } from "./helloWorld.module";
+import { Application, Controller, Get, Module, Param } from "@bool-ts/core";
 
-BoolFactory(HelloWorldModule, {
-    port: 3000
-});
+@Controller("hello")
+class HelloController {
+    @Get()
+    index() {
+        return "Hello, world!";
+    }
+
+    @Get(":name")
+    greet(@Param("name") name: string) {
+        return `Hello, ${name}!`;
+    }
+}
+
+@Module({
+    controllers: [HelloController]
+})
+class AppModule {}
+
+const app = await Application.create(AppModule, { port: 3000 });
+
+await app.listen();
 ```
-
-Run your application:
 
 ```bash
 bun run index.ts
+
+curl http://localhost:3000/hello/bool
+# Hello, bool!
 ```
 
-Your server will start at http://localhost:3000 and the endpoint will be available at http://localhost:3000/
+## 📊 Benchmarks
 
-## Core Components
+v2.5.0 compared with v2.4.3. Lower time is better.
 
-### HTTP Module
+**Find the last of 1,000 routes: 50× faster**
 
-Handle HTTP requests and responses with built-in routing and middleware support, optimized for Bun's HTTP server.
+```text
+v2.4.3  ████████████████████████████████████████  517.49 µs
+v2.5.0  █                                          10.20 µs
+```
 
-### Decorators
+**Reject an unknown path with 1,000 routes: 290× faster**
 
-Extend your classes and methods with powerful decorators for:
+```text
+v2.4.3  ████████████████████████████████████████  477.48 µs
+v2.5.0  ▏                                           1.65 µs
+```
 
-- Route handling
-- Parameter validation
-- Dependency injection
-- And more...
+**Find the last of 100 routes: 7.6× faster**
+
+```text
+v2.4.3  ████████████████████████████████████████   51.52 µs
+v2.5.0  █████                                       6.72 µs
+```
+
+### Full results
+
+| Benchmark | Routes | v2.4.3 | v2.5.0 | Change |
+| :--- | ---: | ---: | ---: | :--- |
+| First route | 10 | 1.68 µs | 1.25 µs | 🟢 1.3× faster |
+| First route | 100 | 1.68 µs | 1.26 µs | 🟢 1.3× faster |
+| First route | 1,000 | 1.69 µs | 1.32 µs | 🟢 1.2× faster |
+| Last route | 10 | 6.35 µs | 6.35 µs | ⚪ same |
+| Last route | 100 | 51.52 µs | 6.72 µs | 🟢 **7.6× faster** |
+| Last route | 1,000 | 517.49 µs | 10.20 µs | 🟢 **50× faster** |
+| Unknown path | 10 | 4.78 µs | 149.83 ns | 🟢 **31× faster** |
+| Unknown path | 100 | 46.78 µs | 222.10 ns | 🟢 **210× faster** |
+| Unknown path | 1,000 | 477.48 µs | 1.65 µs | 🟢 **290× faster** |
+| Last route, dynamic prefix | 100 | 53.34 µs | 58.59 µs | 🟠 1.1× slower |
+| Context read, context options | – | 15.14 ns | 1.45 ns | 🟢 **10× faster** |
+| Context read, call options | – | 33.26 ns | 2.34 ns | 🟢 **14× faster** |
+| Context write | – | 21.54 ns | 12.24 ns | 🟢 1.7× faster |
+
+**Why it is faster:** the router now skips every controller whose static prefix does not match the path. Controllers with a dynamic prefix, such as `/:tenant/users`, cannot be skipped, so they do not benefit.
+
+<details>
+<summary><b>How these were measured</b></summary>
+
+<br>
+
+- Apple M2 Pro, 16 GB RAM, Bun 1.5.0, [mitata](https://github.com/evanwashere/mitata), average time per iteration.
+- 10 routes per controller, each ending in a dynamic `:id` parameter.
+- The suite ran twice, with the version order swapped. Each row shows the run with the smaller gain for v2.5.0, and ratios are rounded down.
+- These numbers cover route lookup and context access only. Network, body parsing, and your handlers are not included.
+
+Run them yourself from a clone of the [repository](https://github.com/BoolTS/core):
+
+```bash
+bun install
+bun run bench
+bun run bench --reverse
+```
+
+</details>
+
+## 🧭 Guide
+
+### Arguments and JSON responses
+
+Responses are `text/plain` by default. Set `Content-Type` to return JSON:
+
+```typescript
+import { Controller, Get, Param, Query, ResponseHeaders } from "@bool-ts/core";
+
+@Controller("users")
+export class UserController {
+    @Get(":id")
+    detail(
+        @Param("id") id: string,
+        @Query() query: Record<string, unknown>,
+        @ResponseHeaders() headers: Headers
+    ) {
+        headers.set("Content-Type", "application/json");
+
+        return { id, query };
+    }
+}
+```
+
+| Kind | Decorators |
+| :--- | :--- |
+| Routes | `@Get` `@Post` `@Put` `@Patch` `@Delete` `@Options` |
+| Input | `@Param` `@Params` `@Query` `@RequestBody` `@RequestHeader` `@RequestHeaders` |
+| Raw access | `@Request` `@ResponseHeaders` `@Context` `@RouteModel` `@HttpServer` |
+| Structure | `@Module` `@Container` `@Controller` `@Injectable` `@Inject` |
+| Pipeline | `@Middleware` `@Guard` `@Interceptor` |
+| WebSocket | `@WebSocket` `@WebSocketEvent` `@WebSocketConnection` `@WebSocketMessage` `@WebSocketServer` `@WebSocketCloseCode` `@WebSocketCloseReason` `@WebSocketError` |
 
 ### Validation
 
-Leverage Zod for robust data validation:
+Pass a schema to an argument decorator and register a validator. Without a validator, schemas are ignored. This example uses Zod (`bun add zod`):
 
 ```typescript
+import type { ICustomValidator } from "@bool-ts/core";
+
+import { Application, Controller, Module, Post, RequestBody, ValidationFailed } from "@bool-ts/core";
 import { z } from "zod";
 
 const userSchema = z.object({
-    name: z.string(),
-    age: z.number().positive(),
-    email: z.string().email()
+    name: z.string().trim().min(1),
+    age: z.number().positive()
 });
+
+@Controller("users")
+class UserController {
+    @Post()
+    create(@RequestBody(userSchema) user: z.infer<typeof userSchema>) {
+        return `Created ${user.name}`;
+    }
+}
+
+@Module({ controllers: [UserController] })
+class UserModule {}
+
+const validator: ICustomValidator<unknown, z.ZodType> = {
+    async validate(data, schema) {
+        const result = await schema.safeParseAsync(data);
+
+        return result.success ? result.data : new ValidationFailed(result.error.issues);
+    }
+};
+
+const app = await Application.create(UserModule, { port: 3000 });
+
+app.useValidator(validator);
+
+await app.listen();
 ```
 
-### DateTime Utilities
+Invalid input gets a `400` response with the validation issues in `data`.
 
-Comprehensive date and time handling through `@bool-ts/date-time`:
+### Dependency injection
 
 ```typescript
-import { add as addTime, ETimeUnit } from "@bool-ts/date-time";
+import { Controller, Get, Inject, Injectable, Module } from "@bool-ts/core";
 
-const targetDate = "2025-04-09";
-const nextFiveDaysOfTargetDate = addTime(targetDate, 5, ETimeUnit.day);
+@Injectable()
+class ClockService {
+    now() {
+        return new Date().toISOString();
+    }
+}
+
+@Controller("clock")
+class ClockController {
+    constructor(@Inject(ClockService) private readonly clock: ClockService) {}
+
+    @Get()
+    now() {
+        return this.clock.now();
+    }
+}
+
+@Module({
+    dependencies: [ClockService],
+    controllers: [ClockController]
+})
+export class ClockModule {}
 ```
 
-## Project Structure
+### Request pipeline
 
-```
-src/
-├── decorators/    # Custom decorators
-├── entities/      # Core entities
-├── http/          # HTTP handling
-├── interfaces/    # Type definitions
-├── keys/          # Key constants
-├── producers/     # Object producers
-└── ultils/        # Utility functions
+```text
+middleware.start → guard.enforce → interceptor.open → controller
+                                                          ↓
+                      response ← middleware.end ← interceptor.close
 ```
 
-## Development
+A guard returns `true` to continue, `false` or `"UNAUTHORIZATION"` for `401`, or `"FORBIDDEN"` for `403`.
+
+```typescript
+import type { IGuard, IInterceptor } from "@bool-ts/core";
+
+import { Controller, Get, Guard, Interceptor, Module, RequestHeader } from "@bool-ts/core";
+
+@Guard()
+class TokenGuard implements IGuard {
+    enforce(@RequestHeader("authorization") token?: string) {
+        return token === "Bearer secret";
+    }
+}
+
+@Interceptor()
+class LogInterceptor implements IInterceptor {
+    open() {
+        console.log("before the controller");
+    }
+
+    close() {
+        console.log("after the controller");
+    }
+}
+
+@Controller("private")
+class PrivateController {
+    @Get()
+    index() {
+        return "Welcome back!";
+    }
+}
+
+@Module({
+    guards: [TokenGuard],
+    interceptors: [LogInterceptor],
+    controllers: [PrivateController]
+})
+export class PrivateModule {}
+```
+
+### WebSocket
+
+The value returned by `upgrade` is available as `connection.data.data`. Connect to this gateway at `ws://localhost:3000/chat?name=neo`:
+
+```typescript
+import type { TWebSocketUpgradeData } from "@bool-ts/core";
+import type { ServerWebSocket } from "bun";
+
+import {
+    Module,
+    Query,
+    WebSocket,
+    WebSocketConnection,
+    WebSocketError,
+    WebSocketEvent,
+    WebSocketMessage
+} from "@bool-ts/core";
+
+type TConnection = ServerWebSocket<TWebSocketUpgradeData<{ name: string }>>;
+
+@WebSocket({ prefix: "chat" })
+class ChatGateway {
+    upgrade(@Query() query: Record<string, string>) {
+        return { name: query["name"] ?? "guest" };
+    }
+
+    @WebSocketEvent("message")
+    onMessage(
+        @WebSocketConnection() connection: TConnection,
+        @WebSocketMessage() message: string
+    ) {
+        connection.send(`${connection.data.data.name}: ${message}`);
+    }
+
+    @WebSocketEvent("error")
+    onError(@WebSocketError() error: Error) {
+        console.error(error);
+    }
+}
+
+@Module({ webSockets: [ChatGateway] })
+export class ChatModule {}
+```
+
+### Application options
+
+| Option | Description |
+| :--- | :--- |
+| `port` | Port to listen on. Required |
+| `prefix` | Path prefix for every route |
+| `config` | Config object, or a function that returns one |
+| `cors` | `origins`, `methods`, `headers`, `credentials`. All origins are allowed by default |
+| `static` | `path`, `headers`, `cacheTimeInSeconds` for static files |
+| `log` | HTTP `methods` to log |
+| `queryParser` | Options for [qs](https://github.com/ljharb/qs) |
+| `idleTimeoutInSeconds` | Idle connection timeout |
+| `pipelineStrategy` | `FIFO` (default) or `FILO` order for `middleware.end` and `interceptor.close` |
+| `debug` | Print request errors to the console |
+
+## 🔄 Upgrading from v2.4.3
+
+**Static files**
+
+- Files are passed to Bun as file responses instead of being read into memory first.
+- `cacheTimeInSeconds` now sets `Cache-Control: public, max-age=…`. A `Cache-Control` value in `static.headers` takes priority.
+
+**WebSocket**
+
+- ⚠️ Guards and interceptors registered on modules and containers now apply to WebSocket upgrades. Check that your clients pass them.
+- ⚠️ Dynamic gateway paths, such as `/:room`, now throw at startup. Use a query parameter instead.
+- Errors thrown in event handlers go to the gateway's `error` event, or to the console if there is none.
+- Unknown WebSocket paths return `404` instead of `500`.
+
+## 🛠️ Development
 
 ```bash
-# Install dependencies
 bun install
-
-# Run tests
-bun test
-
-# Build the project
+bun run test     # type check and tests
+bun run bench    # benchmarks against v2.4.3
 bun run build
 ```
 
-## License
+Contributions are welcome. Open an [issue](https://github.com/BoolTS/core/issues) or a pull request.
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## 📄 License
 
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## Author
-
-MIT © [Trần Đức Tâm (Neo)](https://github.com/tamneo)
-
-## Support
-
-For support, please open an issue in the [GitHub repository](https://github.com/BoolTS/core/issues).
+[MIT](https://github.com/BoolTS/core/blob/main/LICENSE) © [Trần Đức Tâm (Neo)](https://github.com/tamneo)
