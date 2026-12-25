@@ -1,4 +1,3 @@
-import "reflect-metadata";
 type TDefinition<T = unknown> = {
     new (...args: unknown[]): T;
 } | string | symbol;

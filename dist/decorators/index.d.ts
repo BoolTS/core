@@ -2,6 +2,7 @@ export { Context, HttpServer, Param, Params, Query, Request, RequestBody, Reques
 export { Container } from "./container";
 export { Controller } from "./controller";
 export { Guard } from "./guard";
+export { createClassDecorator, createDecorator, createMethodDecorator } from "./custom";
 export { Delete, Get, Options, Patch, Post, Put } from "./http";
 export { Inject } from "./inject";
 export { Injectable } from "./injectable";
@@ -14,6 +15,7 @@ export { WebSocketEvent } from "./webSocketEvent";
 export type { TArgumentsMetadata, TArgumentsMetadataCollection } from "./arguments";
 export type { TContainerConfig, TContainerMetadata, TContainerOptions } from "./container";
 export type { TControllerMetadata } from "./controller";
+export type { TDecoratorSource } from "./custom";
 export type { TGuardMetadata } from "./guard";
 export type { THttpMetadata } from "./http";
 export type { TInterceptorMetadata } from "./interceptor";
