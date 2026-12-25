@@ -357,7 +357,7 @@ export class ChatModule {}
 | `prefix` | Path prefix for every route |
 | `config` | Config object, or a function that returns one |
 | `cors` | `origins`, `methods`, `headers`, `credentials`. All origins are allowed by default. `origins` also applies to WebSocket upgrades from browsers |
-| `static` | `path`, `headers`, `cacheTimeInSeconds` for static files |
+| `static` | `path`, `headers`, `cacheTimeInSeconds` for static files. Every file in `path` is public, including hidden files, and is served before middlewares and guards |
 | `log` | HTTP `methods` to log |
 | `queryParser` | Options for [qs](https://github.com/ljharb/qs) |
 | `idleTimeoutInSeconds` | Idle connection timeout |
