@@ -48,7 +48,7 @@
         "test:server": "bun --hot run __test/server/booljs/index.ts",
         "test:socket": "bun --hot run __test/client/socket.ts"
     },
-    "version": "2.6.0",
+    "version": "2.6.1",
     "type": "module",
     "main": "./dist/index.cjs",
     "module": "./dist/index.mjs",

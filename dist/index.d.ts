@@ -6,3 +6,4 @@ export * from "./decorators";
 export * from "./entities";
 export * from "./http";
 export * from "./producers";
+export * from "./utils";
