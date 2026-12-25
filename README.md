@@ -13,7 +13,7 @@
 
 </div>
 
-## 🚀 Highlights of v2.5.0
+## 🚀 Highlights of v2.5.x
 
 | Up to 290× | Up to 50× | Up to 14× |
 | :---: | :---: | :---: |
@@ -36,7 +36,7 @@
 bun add @bool-ts/core
 ```
 
-BoolTS runs on Bun; v2.5.0 is tested with Bun 1.5. Enable legacy decorators in `tsconfig.json`:
+BoolTS runs on Bun; v2.5.x is tested with Bun 1.5. Enable legacy decorators in `tsconfig.json`:
 
 ```json
 {
@@ -84,32 +84,32 @@ curl http://localhost:3000/hello/bool
 
 ## 📊 Benchmarks
 
-v2.5.0 compared with v2.4.3. Lower time is better.
+v2.5.x compared with v2.4.3. Lower time is better.
 
 **Find the last of 1,000 routes: 50× faster**
 
 ```text
 v2.4.3  ████████████████████████████████████████  517.49 µs
-v2.5.0  █                                          10.20 µs
+v2.5.x  █                                          10.20 µs
 ```
 
 **Reject an unknown path with 1,000 routes: 290× faster**
 
 ```text
 v2.4.3  ████████████████████████████████████████  477.48 µs
-v2.5.0  ▏                                           1.65 µs
+v2.5.x  ▏                                           1.65 µs
 ```
 
 **Find the last of 100 routes: 7.6× faster**
 
 ```text
 v2.4.3  ████████████████████████████████████████   51.52 µs
-v2.5.0  █████                                       6.72 µs
+v2.5.x  █████                                       6.72 µs
 ```
 
 ### Full results
 
-| Benchmark | Routes | v2.4.3 | v2.5.0 | Change |
+| Benchmark | Routes | v2.4.3 | v2.5.x | Change |
 | :--- | ---: | ---: | ---: | :--- |
 | First route | 10 | 1.68 µs | 1.25 µs | 🟢 1.3× faster |
 | First route | 100 | 1.68 µs | 1.26 µs | 🟢 1.3× faster |
@@ -134,7 +134,7 @@ v2.5.0  █████                                       6.72 µs
 
 - Apple M2 Pro, 16 GB RAM, Bun 1.5.0, [mitata](https://github.com/evanwashere/mitata), average time per iteration.
 - 10 routes per controller, each ending in a dynamic `:id` parameter.
-- The suite ran twice, with the version order swapped. Each row shows the run with the smaller gain for v2.5.0, and ratios are rounded down.
+- The suite ran twice, with the version order swapped. Each row shows the run with the smaller gain for v2.5.x, and ratios are rounded down.
 - These numbers cover route lookup and context access only. Network, body parsing, and your handlers are not included.
 
 Run them yourself from a clone of the [repository](https://github.com/BoolTS/core):
