@@ -223,6 +223,8 @@ await app.listen();
 
 Invalid input gets a `400` response with the validation issues in `data`.
 
+A schema can also be a function which receives the context and returns the schema. A class is given to the validator as it is.
+
 ### Dependency injection
 
 ```typescript
@@ -259,6 +261,8 @@ middleware.start → guard.enforce → interceptor.open → controller
                                                           ↓
                       response ← middleware.end ← interceptor.close
 ```
+
+When a step fails, `interceptor.close` (if the interceptors were opened) and `middleware.end` still run, so they are a safe place to release resources.
 
 A guard returns `true` to continue, `false` or `"UNAUTHORIZATION"` for `401`, or `"FORBIDDEN"` for `403`.
 
@@ -352,13 +356,13 @@ export class ChatModule {}
 | `port` | Port to listen on. Required |
 | `prefix` | Path prefix for every route |
 | `config` | Config object, or a function that returns one |
-| `cors` | `origins`, `methods`, `headers`, `credentials`. All origins are allowed by default |
+| `cors` | `origins`, `methods`, `headers`, `credentials`. All origins are allowed by default. `origins` also applies to WebSocket upgrades from browsers |
 | `static` | `path`, `headers`, `cacheTimeInSeconds` for static files |
 | `log` | HTTP `methods` to log |
 | `queryParser` | Options for [qs](https://github.com/ljharb/qs) |
 | `idleTimeoutInSeconds` | Idle connection timeout |
 | `pipelineStrategy` | `FIFO` (default) or `FILO` order for `middleware.end` and `interceptor.close` |
-| `debug` | Print request errors to the console |
+| `debug` | Print every request error to the console, and send the details of unexpected errors to the client. Do not use it in production |
 
 ## 🔄 Upgrading from v2.4.3
 

@@ -220,6 +220,57 @@ describe("webSocket application", () => {
         await muteConsole("error", async () => {
             expect((await upgrade("/ws/chat?crash=1")).status).toBe(500);
         });
+
+        expect(events).toEqual(["interceptor:open", "interceptor:close"]);
+    });
+});
+
+describe("webSocket origin", () => {
+    const status = async (
+        app: Awaited<ReturnType<typeof startApp>>,
+        origin: string | undefined
+    ) => {
+        const { host } = new URL(app.url);
+        const socket = new WebSocket(`${app.webSocketUrl}/ws/chat`, {
+            headers: !origin ? {} : { origin: origin.replace("<host>", host) }
+        } as unknown as string[]);
+
+        return await new Promise<string>((resolve) => {
+            socket.onopen = () => {
+                socket.close();
+                resolve("open");
+            };
+            socket.onerror = () => resolve("rejected");
+        });
+    };
+
+    test.each([
+        ["https://good.test", "open"],
+        ["http://<host>", "open"],
+        ["https://<host>", "open"],
+        [undefined, "open"],
+        ["https://evil.test", "rejected"],
+        ["https://good.test.evil.test", "rejected"],
+        ["https://<host>.evil.test", "rejected"],
+        ["null", "rejected"]
+    ])("%s is %s when origins are restricted", async (origin, expected) => {
+        const app = await startApp(SocketModule, { cors: { origins: ["https://good.test"] } });
+
+        try {
+            expect(await status(app, origin)).toBe(expected);
+        } finally {
+            app.stop();
+        }
+    });
+
+    test("every origin is allowed by default", async () => {
+        const app = await startApp(SocketModule);
+
+        try {
+            expect(await status(app, "https://evil.test")).toBe("open");
+        } finally {
+            app.stop();
+        }
     });
 });
 

@@ -86,6 +86,11 @@ import { WebSocketRoute } from "./webSocketRoute";
 import { WebSocketRouter } from "./webSocketRouter";
 import { WebSocketRouterGroup } from "./webSocketRouterGroup";
 
+/**
+ * Entry point of a Bool application.
+ * Resolves a container or module class into routes, then serves HTTP and webSocket requests with Bun.
+ * @template TRootClass type of the root class
+ */
 export class Application<TRootClass extends Object = Object> {
     #preLaunchData: TPreLaunch;
     #type: "CONTAINER" | "MODULE";
@@ -93,6 +98,12 @@ export class Application<TRootClass extends Object = Object> {
     #customValidator: TValidator;
     #globalContext: Context = new Context();
 
+    /**
+     * Checks the root class and prepares the options, nothing is resolved until `preLaunch`.
+     * Throws when the class is not a container or module.
+     * @param classConstructor root class, decorated with `@Container()` or `@Module()`
+     * @param options options of the application
+     */
     constructor(
         private readonly classConstructor: TConstructor<TRootClass>,
         private readonly options: TApplicationOptions
@@ -147,10 +158,11 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     * Static method to initialize app and await all reloads.
-     * @param classConstructor
-     * @param options
-     * @returns
+     * Creates an application and resolves all of its modules, without listening on a port
+     * @template TRootClass type of the root class
+     * @param classConstructor root class, decorated with `@Container()` or `@Module()`
+     * @param options options of the application
+     * @returns application which is ready to listen
      */
     public static async create<TRootClass extends Object = Object>(
         classConstructor: TConstructor<TRootClass>,
@@ -164,16 +176,17 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     * Register app validator to execute all validations process in app.
-     * @param validator
+     * Sets the validator which checks every argument with a validation schema
+     * @param validator validator to use, it replaces the current one
      */
     public useValidator(validator: ICustomValidator) {
         this.#customValidator = validator;
     }
 
     /**
-     * Start app and await all reloads.
-     * @returns
+     * Resolves the root class into middlewares and routers.
+     * The result is kept, so the next calls return it without resolving again.
+     * @returns middlewares, routers and webSocket handlers of the application
      */
     public async preLaunch(): Promise<NonNullable<TPreLaunch>> {
         if (this.#preLaunchData) {
@@ -219,7 +232,8 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     * Start listen app on a port
+     * Starts the Bun server on the port of the options and keeps it for the webSocket handlers
+     * @returns promise which resolves when the server has started
      */
     public async listen() {
         const server = Bun.serve<TWebSocketUpgradeData>({
@@ -237,10 +251,13 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param request
-     * @param server
-     * @returns
+     * Handles every request of the server: sets the CORS headers, checks the method,
+     * then goes to the webSocket upgrade, the preflight response, the static files or the controllers.
+     * Errors become JSON responses, and the request is logged when its method is in the log options.
+     * Unexpected errors go to the console, the client only sees their details in debug mode.
+     * @param request request to handle
+     * @param server Bun server which received the request
+     * @returns response of the request, or undefined when it is upgraded to a webSocket
      */
     async #rootFetch(request: Request, server: Server<TWebSocketUpgradeData>) {
         const {
@@ -304,6 +321,15 @@ export class Application<TRootClass extends Object = Object> {
             const isUpgradable = isWebSocketUpgrade(request);
 
             if (isUpgradable) {
+                if (!this.#isAllowedWebSocketOrigin(request, url)) {
+                    return this.finalizeResponse(
+                        new Response(undefined, {
+                            ...Objects.clientErrorStatuses.FORBIDDEN,
+                            headers: responseHeaders
+                        })
+                    );
+                }
+
                 return await this.#webSocketFetcher({
                     request: request,
                     server: server,
@@ -355,9 +381,20 @@ export class Application<TRootClass extends Object = Object> {
                 endMiddlewareHandlers: endMiddlewareHandlers
             });
         } catch (error) {
-            this.options.debug && console.error(error);
+            const isHttpError = error instanceof HttpClientError || error instanceof HttpServerError;
 
-            return this.finalizeResponse(jsonErrorInfer(error, responseHeaders));
+            if (this.options.debug || !isHttpError) {
+                console.error(error);
+            }
+
+            return this.finalizeResponse(
+                jsonErrorInfer(
+                    this.options.debug || isHttpError
+                        ? error
+                        : new HttpServerError({ httpCode: 500 }),
+                    responseHeaders
+                )
+            );
         } finally {
             if (allowLogsMethods.includes(method as (typeof allowLogsMethods)[number])) {
                 const end = performance.now();
@@ -459,8 +496,30 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @returns
+     * Checks if a page may open a webSocket, because browsers do not apply CORS to webSockets.
+     * Requests without an `Origin` header do not come from a browser page, so they are allowed.
+     * @param request upgrade request
+     * @param url parsed URL of the request
+     * @returns true when the origin is in the CORS options or has the same host as the request
+     */
+    #isAllowedWebSocketOrigin(request: Request, url: URL) {
+        const { allowOrigins } = this.#resolutedOptions;
+        const origin = request.headers.get("origin");
+
+        return (
+            !origin ||
+            allowOrigins.includes("*") ||
+            allowOrigins.includes(origin) ||
+            (URL.canParse(origin) && new URL(origin).host === url.host)
+        );
+    }
+
+    /**
+     * Creates the webSocket handlers of the Bun server.
+     * Each event looks up its handler by path, resolves the arguments and calls it.
+     * Errors go to the error handler of the same path, or to the console when there is none.
+     * @template T type of the data attached to a connection
+     * @returns handlers of the open, close, message, drain, ping, pong and error events
      */
     async #rootWebSocket<T extends TWebSocketUpgradeData = TWebSocketUpgradeData>(): Promise<
         WebSocketHandler<T>
@@ -721,9 +780,21 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Handles a webSocket upgrade request.
+     * Runs start middlewares, guards, open interceptors, the upgrade, close interceptors, then end middlewares.
+     * When a step fails, close interceptors (if they were opened) and end middlewares still run.
+     * @param options values of the request
+     * @param options.request request to upgrade
+     * @param options.server Bun server which upgrades the request
+     * @param options.context context of the request
+     * @param options.url parsed URL of the request
+     * @param options.query parsed query of the request, not used by this function
+     * @param options.method method of the request
+     * @param options.responseHeaders headers of the response
+     * @param options.httpRouterGroup group which holds the upgrade routes
+     * @param options.startMiddlewareHandlers middlewares to run first
+     * @param options.endMiddlewareHandlers middlewares to run last
+     * @returns undefined when the request is upgraded, otherwise a 404, 401, 403 or 500 response
      */
     async #webSocketFetcher({
         request,
@@ -747,6 +818,8 @@ export class Application<TRootClass extends Object = Object> {
         startMiddlewareHandlers: TStartMiddlewareHandlers;
         endMiddlewareHandlers: TEndMiddlewareHandlers;
     }>) {
+        let upgradeResult: Response | undefined = undefined;
+
         try {
             await this.#pipesEnforcer({
                 type: "START_MIDDLEWARES",
@@ -758,8 +831,6 @@ export class Application<TRootClass extends Object = Object> {
                 pathname: url.pathname,
                 method: method
             });
-
-            let upgradeResult: Response | undefined = undefined;
 
             if (!routeResult) {
                 upgradeResult = this.finalizeResponse(
@@ -788,23 +859,35 @@ export class Application<TRootClass extends Object = Object> {
                         })
                     );
                 } else {
-                    await this.#pipesEnforcer({
-                        type: "OPEN_INTERCEPTORS",
-                        handlers: routeResult.openInterceptorHandlers,
-                        context: context
-                    });
+                    let upgradeExecution: boolean;
 
-                    const upgradeExecution = server.upgrade(request, {
-                        headers: responseHeaders,
-                        data: {
-                            method: request.method.toUpperCase(),
-                            pathname: `/${WebSocketRouter.thinAlias(url.pathname)}`,
-                            data: await this.#pipesEnforcer({
-                                type: "WEBSOCKET",
-                                context: context
-                            })
-                        }
-                    });
+                    try {
+                        await this.#pipesEnforcer({
+                            type: "OPEN_INTERCEPTORS",
+                            handlers: routeResult.openInterceptorHandlers,
+                            context: context
+                        });
+
+                        upgradeExecution = server.upgrade(request, {
+                            headers: responseHeaders,
+                            data: {
+                                method: request.method.toUpperCase(),
+                                pathname: `/${WebSocketRouter.thinAlias(url.pathname)}`,
+                                data: await this.#pipesEnforcer({
+                                    type: "WEBSOCKET",
+                                    context: context
+                                })
+                            }
+                        });
+                    } catch (error) {
+                        await this.#cleanUp({
+                            type: "CLOSE_INTERCEPTORS",
+                            handlers: routeResult.closeInterceptorHandlers,
+                            context: context
+                        });
+
+                        throw error;
+                    }
 
                     await this.#pipesEnforcer({
                         type: "CLOSE_INTERCEPTORS",
@@ -824,24 +907,34 @@ export class Application<TRootClass extends Object = Object> {
                     }
                 }
             }
-
-            await this.#pipesEnforcer({
+        } catch (error) {
+            await this.#cleanUp({
                 type: "END_MIDDLEWARES",
                 handlers: endMiddlewareHandlers,
                 context: context
             });
 
-            return upgradeResult;
-        } catch (error) {
-            console.error(error);
             throw error;
         }
+
+        await this.#pipesEnforcer({
+            type: "END_MIDDLEWARES",
+            handlers: endMiddlewareHandlers,
+            context: context
+        });
+
+        return upgradeResult;
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Serves a file of the static folder
+     * @param options values of the request
+     * @param options.url parsed URL of the request, its path is the path of the file
+     * @param options.path static folder
+     * @param options.headers extra headers of the response
+     * @param options.cacheTimeInSeconds max age of the `Cache-Control` header, used when the header is not set
+     * @param options.responseHeaders headers of the response, changed only when the file exists
+     * @returns response with the file, or undefined when the file does not exist
      */
     async #staticFetcher({
         url,
@@ -883,9 +976,18 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Handles a request with the controllers.
+     * Runs start middlewares, guards, open interceptors, the controller, close interceptors, then end middlewares.
+     * A missing route gives 404, a rejected guard gives 401 or 403, and both still run the end middlewares.
+     * When a step fails, close interceptors (if they were opened) and end middlewares still run.
+     * @param options values of the request
+     * @param options.context context of the request, which also holds the result of the handlers
+     * @param options.url parsed URL of the request
+     * @param options.method method of the request
+     * @param options.httpRouterGroup group which holds the routes of controllers
+     * @param options.startMiddlewareHandlers middlewares to run first
+     * @param options.endMiddlewareHandlers middlewares to run last
+     * @returns response built from the status, headers and body in the context
      */
     async #httpFetcher({
         context,
@@ -906,67 +1008,87 @@ export class Application<TRootClass extends Object = Object> {
 
         context.setOptions(contextOptions);
 
-        await this.#pipesEnforcer({
-            type: "START_MIDDLEWARES",
-            handlers: startMiddlewareHandlers,
-            context: context
-        });
-
-        const routeResult = httpRouterGroup.find({
-            pathname: url.pathname,
-            method: method
-        });
-
-        if (!routeResult) {
-            context
-                .setOptions({ isStatic: false })
-                .set(responseStatusArgsKey, Objects.clientErrorStatuses.NOT_FOUND.status)
-                .set(responseStatusTextArgsKey, Objects.clientErrorStatuses.NOT_FOUND.statusText)
-                .set(responseBodyArgsKey, undefined);
-        } else {
-            context.set(routeModelArgsKey, routeResult.model);
-            context.set(paramsArgsKey, routeResult.parameters);
-
-            const authResult = await this.#pipesEnforcer({
-                type: "GUARDS",
-                handlers: routeResult.guardHandlers,
+        try {
+            await this.#pipesEnforcer({
+                type: "START_MIDDLEWARES",
+                handlers: startMiddlewareHandlers,
                 context: context
             });
 
-            if (authResult !== true) {
+            const routeResult = httpRouterGroup.find({
+                pathname: url.pathname,
+                method: method
+            });
+
+            if (!routeResult) {
                 context
                     .setOptions({ isStatic: false })
-                    .set(
-                        responseStatusArgsKey,
-                        !authResult || authResult === "UNAUTHORIZATION"
-                            ? Objects.clientErrorStatuses.UNAUTHORIZED.status
-                            : Objects.clientErrorStatuses.FORBIDDEN.status
-                    )
-                    .set(
-                        responseStatusTextArgsKey,
-                        !authResult || authResult === "UNAUTHORIZATION"
-                            ? Objects.clientErrorStatuses.UNAUTHORIZED.statusText
-                            : Objects.clientErrorStatuses.FORBIDDEN.statusText
-                    )
+                    .set(responseStatusArgsKey, Objects.clientErrorStatuses.NOT_FOUND.status)
+                    .set(responseStatusTextArgsKey, Objects.clientErrorStatuses.NOT_FOUND.statusText)
                     .set(responseBodyArgsKey, undefined);
             } else {
-                await this.#pipesEnforcer({
-                    type: "OPEN_INTERCEPTORS",
-                    handlers: routeResult.openInterceptorHandlers,
+                context.set(routeModelArgsKey, routeResult.model);
+                context.set(paramsArgsKey, routeResult.parameters);
+
+                const authResult = await this.#pipesEnforcer({
+                    type: "GUARDS",
+                    handlers: routeResult.guardHandlers,
                     context: context
                 });
 
-                await this.#pipesEnforcer({
-                    type: "CONTROLLER",
-                    context: context
-                });
+                if (authResult !== true) {
+                    context
+                        .setOptions({ isStatic: false })
+                        .set(
+                            responseStatusArgsKey,
+                            !authResult || authResult === "UNAUTHORIZATION"
+                                ? Objects.clientErrorStatuses.UNAUTHORIZED.status
+                                : Objects.clientErrorStatuses.FORBIDDEN.status
+                        )
+                        .set(
+                            responseStatusTextArgsKey,
+                            !authResult || authResult === "UNAUTHORIZATION"
+                                ? Objects.clientErrorStatuses.UNAUTHORIZED.statusText
+                                : Objects.clientErrorStatuses.FORBIDDEN.statusText
+                        )
+                        .set(responseBodyArgsKey, undefined);
+                } else {
+                    try {
+                        await this.#pipesEnforcer({
+                            type: "OPEN_INTERCEPTORS",
+                            handlers: routeResult.openInterceptorHandlers,
+                            context: context
+                        });
 
-                await this.#pipesEnforcer({
-                    type: "CLOSE_INTERCEPTORS",
-                    handlers: routeResult.closeInterceptorHandlers,
-                    context: context
-                });
+                        await this.#pipesEnforcer({
+                            type: "CONTROLLER",
+                            context: context
+                        });
+                    } catch (error) {
+                        await this.#cleanUp({
+                            type: "CLOSE_INTERCEPTORS",
+                            handlers: routeResult.closeInterceptorHandlers,
+                            context: context
+                        });
+
+                        throw error;
+                    }
+
+                    await this.#pipesEnforcer({
+                        type: "CLOSE_INTERCEPTORS",
+                        handlers: routeResult.closeInterceptorHandlers,
+                        context: context
+                    });
+                }
             }
+        } catch (error) {
+            await this.#cleanUp({
+                type: "END_MIDDLEWARES",
+                handlers: endMiddlewareHandlers,
+                context: context
+            });
+
+            throw error;
         }
 
         await this.#pipesEnforcer({
@@ -979,8 +1101,7 @@ export class Application<TRootClass extends Object = Object> {
                 context.get<Headers | null | undefined>(responseHeadersArgsKey, {
                     isStatic: true
                 }) || new Headers(),
-            latestResponseBody =
-                context.get<unknown>(responseBodyArgsKey, { isStatic: false }) || undefined,
+            latestResponseBody = context.get<unknown>(responseBodyArgsKey, { isStatic: false }),
             latestResponseStatus = context.get<unknown>(responseStatusArgsKey, {
                 isStatic: false
             }),
@@ -1003,9 +1124,23 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Resolves a container: loads its config, loaders, dependencies, middlewares, guards and interceptors,
+     * then resolves its modules, which inherit all of them.
+     * Throws when the class is not a container or when one of its parts can not be created.
+     * @param options values of the container
+     * @param options.containerClass class decorated with `@Container()`
+     * @param options.prefix prefix of every route
+     * @param options.options options of the application
+     * @param options.extendInjector injector to copy the existing instances from
+     * @param options.startMiddlewareHandlers list which receives the start middlewares
+     * @param options.endMiddlewareHandlers list which receives the end middlewares
+     * @param options.guardHandlers guards inherited from the parent, the new guards are added to this list
+     * @param options.openInterceptorHandlers open interceptors inherited from the parent, the new ones are added to this list
+     * @param options.closeInterceptorHandlers close interceptors inherited from the parent, the new ones are added to this list
+     * @param options.controllerRouterGroup group which receives the routers of controllers
+     * @param options.webSocketHttpRouterGroup group which receives the upgrade routes of webSockets
+     * @param options.webSocketRouterGroup group which receives the event routes of webSockets
+     * @returns middlewares and router groups, including those of the modules
      */
     async #containerResolver({
         prefix = "",
@@ -1278,9 +1413,24 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Resolves a module: loads its config, loaders, dependencies, middlewares, guards and interceptors,
+     * then registers its controllers and webSockets.
+     * The config is registered only when the module declares one.
+     * Throws when the class is not a module or when one of its parts can not be created.
+     * @param options values of the module
+     * @param options.moduleClass class decorated with `@Module()`
+     * @param options.prefix prefix inherited from the parent
+     * @param options.options options of the application
+     * @param options.extendInjector injector to copy the existing instances from
+     * @param options.startMiddlewareHandlers list which receives the start middlewares
+     * @param options.endMiddlewareHandlers list which receives the end middlewares
+     * @param options.guardHandlers guards inherited from the parent, the new guards are added to this list
+     * @param options.openInterceptorHandlers open interceptors inherited from the parent, the new ones are added to this list
+     * @param options.closeInterceptorHandlers close interceptors inherited from the parent, the new ones are added to this list
+     * @param options.controllerRouterGroup group which receives the routers of controllers
+     * @param options.webSocketHttpRouterGroup group which receives the upgrade routes of webSockets
+     * @param options.webSocketRouterGroup group which receives the event routes of webSockets
+     * @returns middlewares and router groups, including those of this module
      */
     async #moduleResolver({
         prefix = "",
@@ -1560,9 +1710,17 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Creates a controller and registers its routes.
+     * Throws when the class is not a controller or can not be created.
+     * @param options values of the controller
+     * @param options.controllerConstructor class decorated with `@Controller()`
+     * @param options.prefix prefix of the module
+     * @param options.injector injector which creates the controller
+     * @param options.httpRouterGroup group which receives the router
+     * @param options.guardHandlers guards to run before each handler
+     * @param options.openInterceptorHandlers interceptors to run before each handler
+     * @param options.closeInterceptorHandlers interceptors to run after each handler
+     * @returns the group which received the router
      */
     #controllerResolver({
         controllerConstructor,
@@ -1652,9 +1810,47 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Reads and parses the body of a request.
+     * Throws a 400 error when the body can not be parsed.
+     * A body which was already read is a mistake of the application, so its error is kept.
+     * @param request request to read
+     * @param parser format of the body
+     * @returns parsed body, or undefined when there is no request
+     */
+    async #readBody(
+        request: Request | undefined,
+        parser: "arrayBuffer" | "blob" | "formData" | "json" | "text"
+    ): Promise<unknown> {
+        const isUsed = request?.bodyUsed;
+
+        try {
+            return await request?.[parser]();
+        } catch (error) {
+            if (isUsed) {
+                throw error;
+            }
+
+            throw new HttpClientError({
+                httpCode: 400,
+                message: `Can not parse the request body as [${parser}].`
+            });
+        }
+    }
+
+    /**
+     * Validates the value of one argument with the custom validator.
+     * The value is returned as it is when there is no validator or no schema.
+     * A function is called to create the schema, a class is given to the validator as it is.
+     * Throws a 400 error when the value is invalid, and a 500 error when the validation itself fails.
+     * Details of a 500 error go to the console, and to the client only in debug mode.
+     * @template TValidationSchema type of the schema
+     * @param options values of the argument
+     * @param options.context context given to a schema which is a function
+     * @param options.data value to validate
+     * @param options.validationSchema schema, or function which creates the schema
+     * @param options.argumentIndex position of the argument
+     * @param options.funcName name of the function which receives the argument
+     * @returns value returned by the validator, or the original value when nothing is validated
      */
     async #argumentsResolver<TValidationSchema = unknown>({
         context,
@@ -1671,11 +1867,7 @@ export class Application<TRootClass extends Object = Object> {
         argumentIndex: number;
         funcName: string | symbol;
     }) {
-        if (
-            !this.#customValidator ||
-            !validationSchema ||
-            Object.getOwnPropertyDescriptor(validationSchema, "prototype")
-        ) {
+        if (!this.#customValidator || !validationSchema) {
             return data;
         }
 
@@ -1706,26 +1898,39 @@ export class Application<TRootClass extends Object = Object> {
                 throw error;
             }
 
+            console.error(error);
+
             throw new HttpServerError({
                 httpCode: 500,
                 message: `Validation at the [${funcName.toString()}] method error at positional argument [${argumentIndex}].`,
-                data: !(error instanceof Error)
-                    ? error
-                    : [
-                          {
-                              message: error.message,
-                              code: error.name,
-                              cause: error.cause
-                          }
-                      ]
+                data: !this.options.debug
+                    ? undefined
+                    : !(error instanceof Error)
+                      ? error
+                      : [
+                            {
+                                message: error.message,
+                                code: error.name,
+                                cause: error.cause
+                            }
+                        ]
             });
         }
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Creates a webSocket and registers its upgrade routes and event handlers.
+     * Throws when the class is not a webSocket, can not be created or has a dynamic path.
+     * @param options values of the webSocket
+     * @param options.webSocketConstructor class decorated with `@WebSocket()`
+     * @param options.webSocketHttpRouterGroup group which receives the upgrade routes
+     * @param options.webSocketRouterGroup group which receives the event routes
+     * @param options.injector injector which creates the webSocket
+     * @param options.prefix prefix of the module
+     * @param options.guardHandlers guards to run before each handler
+     * @param options.openInterceptorHandlers interceptors to run before each handler
+     * @param options.closeInterceptorHandlers interceptors to run after each handler
+     * @returns both groups which received the routes
      */
     #webSocketResolver({
         webSocketConstructor,
@@ -1831,8 +2036,44 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param data
+     * Runs the closing step of a request which failed, so handlers can release what they opened.
+     * Every handler runs, an error of one handler goes to the console and does not stop the others.
+     * @param data values of the step
+     * @param data.type closing step to run
+     * @param data.handlers handlers of the step
+     * @param data.context context of the request
+     * @returns promise which resolves when every handler has run
+     */
+    async #cleanUp({
+        type,
+        handlers,
+        context
+    }: (TEndMiddlewaresPipe | TCloseInterceptorsPipe) & { context: Context }) {
+        const { endMiddlewares, closeInterceptors } = this.#resolutedOptions.pipelineStrategy;
+        const strategy = type === "END_MIDDLEWARES" ? endMiddlewares : closeInterceptors;
+
+        for (const handler of strategy === "FIFO" ? handlers : handlers.toReversed()) {
+            try {
+                await this.#pipesEnforcer({
+                    type: type,
+                    handlers: [handler],
+                    context: context
+                } as TEndMiddlewaresPipe & { context: Context });
+            } catch (error) {
+                console.error(error);
+            }
+        }
+    }
+
+    /**
+     * Runs one step of a request: resolves the arguments of each handler from the context, then calls it.
+     * Middlewares and interceptors follow the pipeline strategy, guards stop at the first result which is not true.
+     * The result of a controller is stored in the context as the response body.
+     * @param data values of the step
+     * @param data.type step to run
+     * @param data.handlers handlers of the step, not used by the controller and webSocket steps
+     * @param data.context context of the request
+     * @returns result of the guards, data of the webSocket upgrade, or undefined for the other steps
      */
     async #pipesEnforcer(
         data: TStartMiddlewaresPipe & {
@@ -1932,10 +2173,10 @@ export class Application<TRootClass extends Object = Object> {
                             break;
                         case requestBodyArgsKey:
                             args[argMetadata.index] = !argMetadata.validationSchema
-                                ? await request?.[argMetadata.parser]()
+                                ? await this.#readBody(request, argMetadata.parser)
                                 : await this.#argumentsResolver({
                                       context: context,
-                                      data: await request?.[argMetadata.parser](),
+                                      data: await this.#readBody(request, argMetadata.parser),
                                       validationSchema: argMetadata.validationSchema,
                                       argumentIndex: argMetadata.index,
                                       funcName: functionName
@@ -2015,10 +2256,10 @@ export class Application<TRootClass extends Object = Object> {
                             break;
                         case requestBodyArgsKey:
                             args[argMetadata.index] = !argMetadata.validationSchema
-                                ? await request?.[argMetadata.parser]()
+                                ? await this.#readBody(request, argMetadata.parser)
                                 : await this.#argumentsResolver({
                                       context: context,
-                                      data: await request?.[argMetadata.parser](),
+                                      data: await this.#readBody(request, argMetadata.parser),
                                       validationSchema: argMetadata.validationSchema,
                                       argumentIndex: argMetadata.index,
                                       funcName: functionName
@@ -2118,10 +2359,10 @@ export class Application<TRootClass extends Object = Object> {
                             break;
                         case requestBodyArgsKey:
                             args[argMetadata.index] = !argMetadata.validationSchema
-                                ? await request?.[argMetadata.parser]()
+                                ? await this.#readBody(request, argMetadata.parser)
                                 : await this.#argumentsResolver({
                                       context: context,
-                                      data: await request?.[argMetadata.parser](),
+                                      data: await this.#readBody(request, argMetadata.parser),
                                       validationSchema: argMetadata.validationSchema,
                                       argumentIndex: argMetadata.index,
                                       funcName: functionName
@@ -2214,10 +2455,10 @@ export class Application<TRootClass extends Object = Object> {
                         break;
                     case requestBodyArgsKey:
                         controllerActionArguments[argMetadata.index] = !argMetadata.validationSchema
-                            ? await request?.[argMetadata.parser]()
+                            ? await this.#readBody(request, argMetadata.parser)
                             : await this.#argumentsResolver({
                                   context: context,
-                                  data: await request?.[argMetadata.parser](),
+                                  data: await this.#readBody(request, argMetadata.parser),
                                   validationSchema: argMetadata.validationSchema,
                                   argumentIndex: argMetadata.index,
                                   funcName: controllerActionName
@@ -2306,10 +2547,10 @@ export class Application<TRootClass extends Object = Object> {
                         break;
                     case requestBodyArgsKey:
                         webSocketUpgradeArguments[argMetadata.index] = !argMetadata.validationSchema
-                            ? await request?.[argMetadata.parser]()
+                            ? await this.#readBody(request, argMetadata.parser)
                             : await this.#argumentsResolver({
                                   context: context,
-                                  data: await request?.[argMetadata.parser](),
+                                  data: await this.#readBody(request, argMetadata.parser),
                                   validationSchema: argMetadata.validationSchema,
                                   argumentIndex: argMetadata.index,
                                   funcName: upgradeActionName
@@ -2383,9 +2624,16 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param param0
-     * @returns
+     * Builds the response body which fits the `Content-Type` header, plain text by default.
+     * Without a status, the response is 200 with data and 204 when the data is undefined or null.
+     * Other falsy data, such as 0, false and an empty string, is sent as it is.
+     * Throws when the data does not fit binary or form data content.
+     * @param options values of the response
+     * @param options.status status code of the response
+     * @param options.statusText not used, the text always comes from the status code
+     * @param options.headers headers of the response
+     * @param options.data result of the handler
+     * @returns response to send
      */
     private serializeResponse({
         status,
@@ -2399,13 +2647,14 @@ export class Application<TRootClass extends Object = Object> {
         data: unknown;
     }): Response {
         const contentType = headers.get("Content-Type") || "text/plain";
-        const inferedStatus = !status ? (!data ? 204 : 200) : status;
+        const isEmpty = data === undefined || data === null;
+        const inferedStatus = !status ? (isEmpty ? 204 : 200) : status;
         const inferedStatusText = inferStatusText(inferedStatus);
 
         if (contentType.includes("application/json")) {
             return this.finalizeResponse(
                 new Response(
-                    !data
+                    isEmpty
                         ? undefined
                         : data instanceof ReadableStream
                           ? data
@@ -2422,7 +2671,7 @@ export class Application<TRootClass extends Object = Object> {
         if (contentType.includes("text/plain") || contentType.includes("text/html")) {
             return this.finalizeResponse(
                 new Response(
-                    !data ? undefined : data instanceof ReadableStream ? data : String(data),
+                    isEmpty ? undefined : data instanceof ReadableStream ? data : String(data),
                     {
                         status: inferedStatus,
                         statusText: inferedStatusText,
@@ -2466,7 +2715,7 @@ export class Application<TRootClass extends Object = Object> {
         }
 
         return this.finalizeResponse(
-            new Response(!data ? undefined : String(data), {
+            new Response(isEmpty ? undefined : String(data), {
                 status: inferedStatus,
                 statusText: inferedStatusText,
                 headers: headers
@@ -2475,9 +2724,9 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     *
-     * @param response
-     * @returns
+     * Adds the headers which every response has
+     * @param response response to change
+     * @returns the same response
      */
     private finalizeResponse(response: Response) {
         response.headers.set("X-Powered-By", "Bool Typescript");

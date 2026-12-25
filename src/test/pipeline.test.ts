@@ -180,6 +180,126 @@ describe("pipeline", () => {
     });
 });
 
+describe("closing steps of a failed request", () => {
+    const createFailure = (name: string, failedStep: string) => {
+        const run = (step: string) => {
+            events.push(`${name}:${step}`);
+
+            if (step === failedStep) {
+                throw new Error(`${name}:${step} failed`);
+            }
+        };
+
+        @Middleware()
+        class AnyMiddleware {
+            start() {
+                run("start");
+            }
+
+            end() {
+                run("end");
+            }
+        }
+
+        @Interceptor()
+        class AnyInterceptor {
+            open() {
+                run("open");
+            }
+
+            close() {
+                run("close");
+            }
+        }
+
+        @Controller()
+        class AnyController {
+            @Get()
+            index() {
+                run("controller");
+            }
+        }
+
+        return { AnyMiddleware, AnyInterceptor, AnyController };
+    };
+
+    const callFailure = async (
+        [firstStep, secondStep]: [string, string],
+        options: Parameters<typeof startApp>[1] = {}
+    ) => {
+        const first = createFailure("a", firstStep);
+        const second = createFailure("b", secondStep);
+
+        @Module({
+            controllers: [first.AnyController],
+            middlewares: [first.AnyMiddleware, second.AnyMiddleware],
+            interceptors: [first.AnyInterceptor, second.AnyInterceptor]
+        })
+        class FailureModule {}
+
+        const app = await startApp(FailureModule, options);
+
+        try {
+            const calls = await muteConsole("error", async () =>
+                expect((await fetch(app.url)).status).toBe(500)
+            );
+
+            return calls.map(([error]) => (error as Error).message);
+        } finally {
+            app.stop();
+        }
+    };
+
+    const opened = ["a:start", "b:start", "a:open", "b:open", "a:controller"];
+
+    test("run after the controller fails", async () => {
+        expect(await callFailure(["controller", ""])).toEqual(["a:controller failed"]);
+        expect(events).toEqual([...opened, "a:close", "b:close", "a:end", "b:end"]);
+    });
+
+    test("follow the FILO strategy", async () => {
+        await callFailure(["controller", ""], {
+            pipelineStrategy: {
+                type: "SIMPLE",
+                targets: { middlewares: "FILO", interceptors: "FILO" }
+            }
+        });
+
+        expect(events).toEqual([...opened, "b:close", "a:close", "b:end", "a:end"]);
+    });
+
+    test("skip interceptors which were not opened", async () => {
+        await callFailure(["start", ""]);
+
+        expect(events).toEqual(["a:start", "a:end", "b:end"]);
+    });
+
+    test("run after an interceptor fails to open", async () => {
+        await callFailure(["", "open"]);
+
+        expect(events).toEqual([...opened.slice(0, 4), "a:close", "b:close", "a:end", "b:end"]);
+    });
+
+    test("do not run twice when one of them fails", async () => {
+        await callFailure(["close", ""]);
+
+        expect(events).toEqual([...opened, "a:close", "a:end", "b:end"]);
+
+        events.length = 0;
+
+        await callFailure(["end", ""]);
+
+        expect(events).toEqual([...opened, "a:close", "b:close", "a:end"]);
+    });
+
+    test("do not stop each other and keep the first error", async () => {
+        const errors = await callFailure(["end", "start"]);
+
+        expect(events).toEqual(["a:start", "b:start", "a:end", "b:end"]);
+        expect(errors).toEqual(["a:end failed", "b:start failed"]);
+    });
+});
+
 describe("bootstrap", () => {
     test("rejects classes which are not a container or module", () => {
         expect(() => new Application(class Plain {}, { port: 0 })).toThrow(

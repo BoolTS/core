@@ -39,6 +39,8 @@ const validator: ICustomValidator<unknown, z.ZodType> = {
     }
 };
 
+class ItemSchema {}
+
 @Controller("items")
 class ItemController {
     @Get()
@@ -78,6 +80,22 @@ class ItemController {
 
     @Get("empty")
     empty() {}
+
+    @Get("falsy/:type/:name")
+    falsy(
+        @Param("type") type: string,
+        @Param("name") name: string,
+        @ResponseHeaders() headers: Headers
+    ) {
+        headers.set("Content-Type", type === "json" ? "application/json" : `text/${type}`);
+
+        return { zero: 0, false: false, empty: "", null: null }[name];
+    }
+
+    @Post("falsy")
+    createFalsy() {
+        return false;
+    }
 
     @Get("text")
     text() {
@@ -133,6 +151,34 @@ class ItemController {
         body: number
     ) {
         return body + 1;
+    }
+
+    @Post("json")
+    json(@RequestBody() body: unknown) {
+        return typeof body;
+    }
+
+    @Post("form")
+    form(@RequestBody(undefined, "formData") body: FormData) {
+        return body.get("name");
+    }
+
+    @Post("read-twice")
+    readTwice(@RequestBody() _first: unknown, @RequestBody() _second: unknown) {}
+
+    @Post("function-schema")
+    functionSchema(
+        @RequestBody(function () {
+            return z.number();
+        })
+        body: number
+    ) {
+        return body;
+    }
+
+    @Post("class-schema")
+    classSchema(@RequestBody(ItemSchema) body: unknown) {
+        return body;
     }
 
     @Post("broken-schema")
@@ -213,9 +259,38 @@ describe("http application", () => {
         expect((await request("/items/missing/route")).status).toBe(404);
     });
 
+    test.each([
+        ["json", "zero", 200, "0"],
+        ["json", "false", 200, "false"],
+        ["json", "empty", 200, '""'],
+        ["json", "null", 204, ""],
+        ["json", "undefined", 204, ""],
+        ["plain", "zero", 200, "0"],
+        ["plain", "false", 200, "false"],
+        ["plain", "empty", 200, ""],
+        ["plain", "null", 204, ""],
+        ["css", "zero", 200, "0"],
+        ["css", "undefined", 204, ""]
+    ])("sends falsy data as %s: %s", async (type, name, status, body) => {
+        const response = await request(`/items/falsy/${type}/${name}`);
+
+        expect(response.status).toBe(status);
+        expect(await response.text()).toBe(body);
+    });
+
+    test("sends falsy data of a POST request", async () => {
+        const response = await post("/items/falsy", {});
+
+        expect(response.status).toBe(201);
+        expect(await response.text()).toBe("false");
+    });
+
     test("serializes binary bodies", async () => {
         expect(await (await request("/items/bytes")).bytes()).toEqual(new Uint8Array([1, 2, 3]));
-        expect((await request("/items/invalid-bytes")).status).toBe(500);
+
+        await muteConsole("error", async () =>
+            expect((await request("/items/invalid-bytes")).status).toBe(500)
+        );
     });
 
     test("dispatches by method", async () => {
@@ -226,12 +301,45 @@ describe("http application", () => {
 
     test("converts errors to responses", async () => {
         const clientError = await request("/items/client-error");
-        const crash = await request("/items/crash");
-
         expect(clientError.status).toBe(409);
         expect(await clientError.json()).toMatchObject({ httpCode: 409, message: "Taken" });
-        expect(crash.status).toBe(500);
-        expect(await crash.json()).toEqual({ message: "crash", code: "TypeError" });
+    });
+
+    test.each([
+        ["GET", "/items/crash", "crash"],
+        ["POST", "/items/broken-schema", "broken"]
+    ])("hides details of unexpected errors: %s %s", async (method, path, secret) => {
+        const body = method === "POST" ? "1" : undefined;
+        const calls = await muteConsole("error", async () => {
+            const response = await request(path, { method, body });
+            const text = await response.text();
+
+            expect(response.status).toBe(500);
+            expect(JSON.parse(text).httpCode).toBe(500);
+            expect(text).not.toContain(`"${secret}"`);
+        });
+
+        expect(calls).toHaveLength(1);
+        expect((calls[0]?.[0] as Error).message).toBe(secret);
+    });
+
+    test("sends details of unexpected errors in debug mode", async () => {
+        const debugApp = await startApp(ItemModule, { debug: true }, validator);
+
+        try {
+            await muteConsole("error", async () => {
+                const crash = await fetch(`${debugApp.url}/v1/items/crash`);
+                const broken = await fetch(`${debugApp.url}/v1/items/broken-schema`, {
+                    method: "POST",
+                    body: "1"
+                });
+
+                expect(await crash.json()).toEqual({ message: "crash", code: "TypeError" });
+                expect((await broken.json()).data[0].message).toBe("broken");
+            });
+        } finally {
+            debugApp.stop();
+        }
     });
 
     test("validates arguments", async () => {
@@ -244,13 +352,76 @@ describe("http application", () => {
         expect((await request("/items/abc", { method: "PUT" })).status).toBe(400);
     });
 
+    test.each([
+        ["/items/json", "{bad"],
+        ["/items/json", ""],
+        ["/items", "{bad"],
+        ["/items/form", "not a form"]
+    ])("responds 400 without logs when the body is malformed: %s %j", async (path, body) => {
+        const calls = await muteConsole("error", async () => {
+            const response = await request(path, { method: "POST", body });
+
+            expect(response.status).toBe(400);
+            expect((await response.json()).message).toStartWith("Can not parse the request body");
+        });
+
+        expect(calls).toHaveLength(0);
+    });
+
+    test("reads valid bodies and keeps the error of a body which is read twice", async () => {
+        const form = new FormData();
+
+        form.set("name", "bool");
+
+        expect(await (await post("/items/json", { a: 1 })).text()).toBe("object");
+        expect(
+            await (await request("/items/form", { method: "POST", body: form })).text()
+        ).toBe("bool");
+
+        const calls = await muteConsole("error", async () =>
+            expect((await post("/items/read-twice", {})).status).toBe(500)
+        );
+
+        expect(calls).toHaveLength(1);
+    });
+
     test("supports schema factories and body parsers", async () => {
         expect(await (await post("/items/dynamic-schema", 1)).text()).toBe("2");
         expect((await post("/items/dynamic-schema", "1")).status).toBe(400);
-        expect((await post("/items/broken-schema", 1)).status).toBe(500);
+        expect(await (await post("/items/function-schema", 1)).text()).toBe("1");
+        expect((await post("/items/function-schema", "1")).status).toBe(400);
         expect(
             await (await request("/items/raw", { method: "POST", body: "raw" })).text()
         ).toBe("raw");
+    });
+});
+
+describe("class schemas", () => {
+    test("are given to the validator", async () => {
+        const schemas: unknown[] = [];
+        const app = await startApp(
+            ItemModule,
+            {},
+            {
+                validate: (_data, schema) => {
+                    schemas.push(schema);
+
+                    return new ValidationFailed("invalid");
+                }
+            }
+        );
+
+        try {
+            const response = await fetch(`${app.url}/v1/items/class-schema`, {
+                method: "POST",
+                body: "1"
+            });
+
+            expect(response.status).toBe(400);
+            expect(schemas).toEqual([ItemSchema]);
+        } finally {
+            app.stop();
+        }
     });
 });
 
