@@ -18,37 +18,22 @@ export class Context implements IContext {
     }
 
     get<T = unknown>(key: symbol, options?: TContextOptions) {
-        const temporaryOptions = {
-            ...this._options,
-            ...options
-        };
-
-        return !temporaryOptions?.isStatic
+        return !this._option("isStatic", options)
             ? (this._dynamicMap.get(key) as T)
             : (this._staticMap.get(key) as T);
     }
 
     has(key: symbol, options?: TContextOptions) {
-        const temporaryOptions = {
-            ...this._options,
-            ...options
-        };
-
-        return !temporaryOptions?.isStatic ? this._dynamicMap.has(key) : this._staticMap.has(key);
+        return !this._option("isStatic", options) ? this._dynamicMap.has(key) : this._staticMap.has(key);
     }
 
     set(key: symbol, value: unknown, options?: TContextOptions) {
-        const temporaryOptions = {
-            ...this._options,
-            ...options
-        };
-
-        if (!temporaryOptions?.isStatic) {
+        if (!this._option("isStatic", options)) {
             this._dynamicMap.set(key, value);
         } else {
             if (!this._staticMap.has(key)) {
                 this._staticMap.set(key, value);
-            } else if (!temporaryOptions.isPassthrough) {
+            } else if (!this._option("isPassthrough", options)) {
                 throw Error(`${String(key)} already exists in context static collection.`);
             }
         }
@@ -60,6 +45,13 @@ export class Context implements IContext {
         this._options = options;
 
         return this;
+    }
+
+    /**
+     * Options of the call take precedence over options of the context
+     */
+    private _option(name: keyof TContextOptions, options?: TContextOptions) {
+        return options && name in options ? options[name] : this._options?.[name];
     }
 
     get staticEntries() {

@@ -1,16 +1,11 @@
 import { Objects } from "../constants";
 
-export const inferStatusText = (httpCode: number): string => {
-    for (const [_key, value] of Object.entries(Objects.httpStatuses)) {
-        if (value.status !== httpCode) {
-            continue;
-        }
+const statusTexts = new Map<number, string>(
+    Object.values(Objects.httpStatuses).map(({ status, statusText }) => [status, statusText])
+);
 
-        return value.statusText;
-    }
-
-    return "Unknown error";
-};
+export const inferStatusText = (httpCode: number): string =>
+    statusTexts.get(httpCode) ?? "Unknown error";
 
 type TCallable = <T>(...args: T[]) => unknown;
 

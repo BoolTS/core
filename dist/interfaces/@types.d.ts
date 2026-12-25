@@ -1,4 +1,3 @@
-import type { BunFile } from "bun";
 import type { TArgumentsMetadataCollection, TWebSocketEventHandlerMetadata } from "../decorators";
 import type { HttpRouterGroup, THttpRouteModel, WebSocketRouterGroup } from "../entities";
 import type { THttpMethods } from "../http";
@@ -82,10 +81,6 @@ export type TApplicationOptions<AllowedMethods extends Array<THttpMethods> = Arr
         }>;
     };
 }>;
-export type TStaticMap = Map<string, Readonly<{
-    expiredAt: Date;
-    file: BunFile;
-}>>;
 export type TResolutedOptions = Readonly<{
     allowLogsMethods: Array<THttpMethods>;
     allowOrigins: Array<string>;

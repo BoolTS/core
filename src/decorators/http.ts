@@ -36,7 +36,6 @@ const defaultDecorator =
             }
         ];
 
-        // Define controller metadata
         Reflect.defineMetadata(controllerHttpKey, metadata, target.constructor);
     };
 

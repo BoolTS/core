@@ -17,7 +17,6 @@ export type {
     TResolutedOptions,
     TStartMiddlewareHandlers,
     TStartMiddlewaresPipe,
-    TStaticMap,
     TValidator
 } from "./@types";
 export type { IContainer } from "./container";

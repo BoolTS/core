@@ -1,13 +1,9 @@
 export const isWebSocketUpgrade = (request: Request): boolean => {
-    const headers = request.headers;
-
-    const method = request.method;
-    const upgrade = headers.get("upgrade")?.toLowerCase() || "";
-    const connection = headers.get("connection")?.toLowerCase() || "";
+    const { method, headers } = request;
 
     return (
         method === "GET" &&
-        upgrade?.toLowerCase() === "websocket" &&
-        connection?.toLowerCase().includes("upgrade")
+        headers.get("upgrade")?.toLowerCase() === "websocket" &&
+        !!headers.get("connection")?.toLowerCase().includes("upgrade")
     );
 };

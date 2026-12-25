@@ -34,12 +34,10 @@ import type {
     TResolutedOptions,
     TStartMiddlewareHandlers,
     TStartMiddlewaresPipe,
-    TStaticMap,
     TValidator
 } from "../interfaces";
 import type { TConstructor } from "../utils";
 
-import { ETimeUnit, add as TimeAdd } from "@bool-ts/date-time";
 import { parse as QsParse } from "qs";
 import { Objects } from "../constants";
 import {
@@ -91,9 +89,7 @@ import { WebSocketRouterGroup } from "./webSocketRouterGroup";
 export class Application<TRootClass extends Object = Object> {
     #preLaunchData: TPreLaunch;
     #type: "CONTAINER" | "MODULE";
-    #staticMap: TStaticMap = new Map();
     #resolutedOptions: TResolutedOptions;
-    #staticCacheTimeInSecond: number = 900;
     #customValidator: TValidator;
     #globalContext: Context = new Context();
 
@@ -110,11 +106,6 @@ export class Application<TRootClass extends Object = Object> {
         }
 
         this.#type = !metadataKeys.includes(containerKey) ? "MODULE" : "CONTAINER";
-
-        this.#staticCacheTimeInSecond =
-            typeof options.static?.cacheTimeInSeconds !== "number"
-                ? 900
-                : options.static.cacheTimeInSeconds;
 
         this.#resolutedOptions = Object.freeze({
             allowLogsMethods: this.options?.log?.methods || [],
@@ -284,26 +275,20 @@ export class Application<TRootClass extends Object = Object> {
             .set(queryArgsKey, query);
 
         try {
-            [
-                ...(!allowCredentials
-                    ? []
-                    : [
-                          {
-                              key: "Access-Control-Allow-Credentials",
-                              value: "true"
-                          }
-                      ]),
-                {
-                    key: "Access-Control-Allow-Origin",
-                    value: allowOrigins.includes("*")
-                        ? "*"
-                        : !allowOrigins.includes(origin)
-                          ? allowOrigins[0]
-                          : origin
-                },
-                { key: "Access-Control-Allow-Methods", value: allowMethods.join(", ") },
-                { key: "Access-Control-Allow-Headers", value: allowHeaders.join(", ") }
-            ].forEach(({ key, value }) => responseHeaders.set(key, value));
+            if (allowCredentials) {
+                responseHeaders.set("Access-Control-Allow-Credentials", "true");
+            }
+
+            responseHeaders.set(
+                "Access-Control-Allow-Origin",
+                allowOrigins.includes("*")
+                    ? "*"
+                    : !allowOrigins.includes(origin)
+                      ? allowOrigins[0]
+                      : origin
+            );
+            responseHeaders.set("Access-Control-Allow-Methods", allowMethods.join(", "));
+            responseHeaders.set("Access-Control-Allow-Headers", allowHeaders.join(", "));
 
             const validateRequestMethod = httpMethodsStandardization(method);
 
@@ -374,7 +359,7 @@ export class Application<TRootClass extends Object = Object> {
 
             return this.finalizeResponse(jsonErrorInfer(error, responseHeaders));
         } finally {
-            if (allowLogsMethods) {
+            if (allowLogsMethods.includes(method as (typeof allowLogsMethods)[number])) {
                 const end = performance.now();
                 const responseStatus = context.get(responseStatusArgsKey, { isStatic: false });
                 const inferedResponseStatus =
@@ -455,23 +440,20 @@ export class Application<TRootClass extends Object = Object> {
                     })()
                 );
 
-                allowLogsMethods.includes(
-                    request.method.toUpperCase() as (typeof allowLogsMethods)[number]
-                ) &&
-                    console.info(
-                        [
-                            `PID: ${convertedPID}`,
-                            `Method: ${convertedMethod}`,
-                            `Time: ${convertedTime}`,
-                            typeof responseStatus !== "number" || !responseStatus
-                                ? undefined
-                                : `Status: ${convertedResponseStatus}`,
-                            `IP: ${convertedReqIp}`,
-                            pathname
-                        ]
-                            .filter((x) => !!x)
-                            .join(" - ")
-                    );
+                console.info(
+                    [
+                        `PID: ${convertedPID}`,
+                        `Method: ${convertedMethod}`,
+                        `Time: ${convertedTime}`,
+                        typeof responseStatus !== "number" || !responseStatus
+                            ? undefined
+                            : `Status: ${convertedResponseStatus}`,
+                        `IP: ${convertedReqIp}`,
+                        pathname
+                    ]
+                        .filter((x) => !!x)
+                        .join(" - ")
+                );
             }
         }
     }
@@ -485,208 +467,21 @@ export class Application<TRootClass extends Object = Object> {
     > {
         const { webSocketsMap } = await this.preLaunch();
 
-        return {
-            open: (connection: ServerWebSocket<T>) => {
-                const pathnameKey = `${connection.data.pathname}:::open`;
-                const handlerMetadata = webSocketsMap.get(pathnameKey);
-
-                if (!handlerMetadata) {
-                    return;
-                }
-
-                const argumentsMetadata = handlerMetadata.arguments || {};
-                const args: Array<unknown> = [];
-
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
-                    switch (argumentMetadata.type) {
-                        case webSocketConnectionArgsKey:
-                            args[argumentMetadata.index] = connection;
-                            break;
-                        case webSocketServerArgsKey:
-                            args[argumentMetadata.index] =
-                                this.#globalContext.get(webSocketServerArgsKey);
-                            break;
-                    }
-                }
-
-                handlerMetadata.descriptor.value(...args);
-            },
-            close: (connection, code, reason) => {
-                const pathnameKey = `${connection.data.pathname}:::close`;
-                const handlerMetadata = webSocketsMap.get(pathnameKey);
-
-                if (!handlerMetadata) {
-                    return;
-                }
-
-                const argumentsMetadata = handlerMetadata.arguments || {};
-                const args: Array<unknown> = [];
-
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
-                    switch (argumentMetadata.type) {
-                        case webSocketConnectionArgsKey:
-                            args[argumentMetadata.index] = connection;
-                            break;
-                        case webSocketCloseCodeArgsKey:
-                            args[argumentMetadata.index] = code;
-                            break;
-                        case webSocketCloseReasonArgsKey:
-                            args[argumentMetadata.index] = reason;
-                            break;
-                        case webSocketServerArgsKey:
-                            args[argumentMetadata.index] =
-                                this.#globalContext.get(webSocketServerArgsKey);
-                            break;
-                    }
-                }
-
-                handlerMetadata.descriptor.value(...args);
-            },
-            message: async (connection: ServerWebSocket<T>, message) => {
-                const pathnameKey = `${connection.data.pathname}:::message`;
-                const handlerMetadata = webSocketsMap.get(pathnameKey);
-
-                if (!handlerMetadata) {
-                    return;
-                }
-
-                const argumentsMetadata = handlerMetadata.arguments || {};
-                const args: Array<unknown> = [];
-
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
-                    switch (argumentMetadata.type) {
-                        case webSocketConnectionArgsKey:
-                            args[argumentMetadata.index] = connection;
-                            break;
-                        case webSocketMessageArgsKey:
-                            args[argumentMetadata.index] = !argumentMetadata.validationSchema
-                                ? message
-                                : await this.#argumentsResolver({
-                                      context: this.#globalContext,
-                                      data: message,
-                                      validationSchema: argumentMetadata.validationSchema,
-                                      argumentIndex: argumentMetadata.index,
-                                      funcName: handlerMetadata.methodName
-                                  });
-                            break;
-                        case webSocketServerArgsKey:
-                            args[argumentMetadata.index] =
-                                this.#globalContext.get(webSocketServerArgsKey);
-                            break;
-                    }
-                }
-
-                handlerMetadata.descriptor.value(...args);
-            },
-            drain: (connection: ServerWebSocket<T>) => {
-                const pathnameKey = `${connection.data.pathname}:::drain`;
-                const handlerMetadata = webSocketsMap.get(pathnameKey);
-
-                if (!handlerMetadata) {
-                    return;
-                }
-
-                const argumentsMetadata = handlerMetadata.arguments || {};
-                const args: Array<unknown> = [];
-
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
-                    switch (argumentMetadata.type) {
-                        case webSocketConnectionArgsKey:
-                            args[argumentMetadata.index] = connection;
-                            break;
-                        case webSocketServerArgsKey:
-                            args[argumentMetadata.index] =
-                                this.#globalContext.get(webSocketServerArgsKey);
-                            break;
-                    }
-                }
-
-                handlerMetadata.descriptor.value(...args);
-            },
-            ping: async (connection: ServerWebSocket<T>, data) => {
-                const pathnameKey = `${connection.data.pathname}:::ping`;
-                const handlerMetadata = webSocketsMap.get(pathnameKey);
-
-                if (!handlerMetadata) {
-                    return;
-                }
-
-                const argumentsMetadata = handlerMetadata.arguments || {};
-                const args: Array<unknown> = [];
-
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
-                    switch (argumentMetadata.type) {
-                        case webSocketConnectionArgsKey:
-                            args[argumentMetadata.index] = connection;
-                            break;
-                        case webSocketMessageArgsKey:
-                            args[argumentMetadata.index] = !argumentMetadata.validationSchema
-                                ? data
-                                : await this.#argumentsResolver({
-                                      context: this.#globalContext,
-                                      data: data,
-                                      validationSchema: argumentMetadata.validationSchema,
-                                      argumentIndex: argumentMetadata.index,
-                                      funcName: handlerMetadata.methodName
-                                  });
-                            break;
-                        case webSocketServerArgsKey:
-                            args[argumentMetadata.index] =
-                                this.#globalContext.get(webSocketServerArgsKey);
-                            break;
-                    }
-                }
-
-                handlerMetadata.descriptor.value(...args);
-            },
-            pong: async (connection: ServerWebSocket<T>, data) => {
-                const pathnameKey = `${connection.data.pathname}:::pong`;
-                const handlerMetadata = webSocketsMap.get(pathnameKey);
-
-                if (!handlerMetadata) {
-                    return;
-                }
-
-                const argumentsMetadata = handlerMetadata.arguments || {};
-                const args: Array<unknown> = [];
-
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
-                    switch (argumentMetadata.type) {
-                        case webSocketConnectionArgsKey:
-                            args[argumentMetadata.index] = connection;
-                            break;
-                        case webSocketMessageArgsKey:
-                            args[argumentMetadata.index] = !argumentMetadata.validationSchema
-                                ? data
-                                : await this.#argumentsResolver({
-                                      context: this.#globalContext,
-                                      data: data,
-                                      validationSchema: argumentMetadata.validationSchema,
-                                      argumentIndex: argumentMetadata.index,
-                                      funcName: handlerMetadata.methodName
-                                  });
-                            break;
-                        case webSocketServerArgsKey:
-                            args[argumentMetadata.index] =
-                                this.#globalContext.get(webSocketServerArgsKey);
-                            break;
-                    }
-                }
-
-                handlerMetadata.descriptor.value(...args);
-            },
-            error: (error, connection) => {
+        const handleError = async (error: unknown, connection: ServerWebSocket<T>) => {
+            try {
                 const pathnameKey = `${connection.data.pathname}:::error`;
                 const handlerMetadata = webSocketsMap.get(pathnameKey);
 
                 if (!handlerMetadata) {
+                    console.error(error);
+
                     return;
                 }
 
                 const argumentsMetadata = handlerMetadata.arguments || {};
                 const args: Array<unknown> = [];
 
-                for (const [, argumentMetadata] of Object.entries(argumentsMetadata)) {
+                for (const argumentMetadata of Object.values(argumentsMetadata)) {
                     switch (argumentMetadata.type) {
                         case webSocketConnectionArgsKey:
                             args[argumentMetadata.index] = connection;
@@ -701,8 +496,227 @@ export class Application<TRootClass extends Object = Object> {
                     }
                 }
 
-                handlerMetadata.descriptor.value(...args);
+                await handlerMetadata.descriptor.value(...args);
+            } catch (handlerError) {
+                console.error(handlerError);
             }
+        };
+
+        return {
+            open: async (connection: ServerWebSocket<T>) => {
+                try {
+                    const pathnameKey = `${connection.data.pathname}:::open`;
+                    const handlerMetadata = webSocketsMap.get(pathnameKey);
+
+                    if (!handlerMetadata) {
+                        return;
+                    }
+
+                    const argumentsMetadata = handlerMetadata.arguments || {};
+                    const args: Array<unknown> = [];
+
+                    for (const argumentMetadata of Object.values(argumentsMetadata)) {
+                        switch (argumentMetadata.type) {
+                            case webSocketConnectionArgsKey:
+                                args[argumentMetadata.index] = connection;
+                                break;
+                            case webSocketServerArgsKey:
+                                args[argumentMetadata.index] =
+                                    this.#globalContext.get(webSocketServerArgsKey);
+                                break;
+                        }
+                    }
+
+                    await handlerMetadata.descriptor.value(...args);
+                } catch (error) {
+                    await handleError(error, connection);
+                }
+            },
+            close: async (connection, code, reason) => {
+                try {
+                    const pathnameKey = `${connection.data.pathname}:::close`;
+                    const handlerMetadata = webSocketsMap.get(pathnameKey);
+
+                    if (!handlerMetadata) {
+                        return;
+                    }
+
+                    const argumentsMetadata = handlerMetadata.arguments || {};
+                    const args: Array<unknown> = [];
+
+                    for (const argumentMetadata of Object.values(argumentsMetadata)) {
+                        switch (argumentMetadata.type) {
+                            case webSocketConnectionArgsKey:
+                                args[argumentMetadata.index] = connection;
+                                break;
+                            case webSocketCloseCodeArgsKey:
+                                args[argumentMetadata.index] = code;
+                                break;
+                            case webSocketCloseReasonArgsKey:
+                                args[argumentMetadata.index] = reason;
+                                break;
+                            case webSocketServerArgsKey:
+                                args[argumentMetadata.index] =
+                                    this.#globalContext.get(webSocketServerArgsKey);
+                                break;
+                        }
+                    }
+
+                    await handlerMetadata.descriptor.value(...args);
+                } catch (error) {
+                    await handleError(error, connection);
+                }
+            },
+            message: async (connection: ServerWebSocket<T>, message) => {
+                try {
+                    const pathnameKey = `${connection.data.pathname}:::message`;
+                    const handlerMetadata = webSocketsMap.get(pathnameKey);
+
+                    if (!handlerMetadata) {
+                        return;
+                    }
+
+                    const argumentsMetadata = handlerMetadata.arguments || {};
+                    const args: Array<unknown> = [];
+
+                    for (const argumentMetadata of Object.values(argumentsMetadata)) {
+                        switch (argumentMetadata.type) {
+                            case webSocketConnectionArgsKey:
+                                args[argumentMetadata.index] = connection;
+                                break;
+                            case webSocketMessageArgsKey:
+                                args[argumentMetadata.index] = !argumentMetadata.validationSchema
+                                    ? message
+                                    : await this.#argumentsResolver({
+                                          context: this.#globalContext,
+                                          data: message,
+                                          validationSchema: argumentMetadata.validationSchema,
+                                          argumentIndex: argumentMetadata.index,
+                                          funcName: handlerMetadata.methodName
+                                      });
+                                break;
+                            case webSocketServerArgsKey:
+                                args[argumentMetadata.index] =
+                                    this.#globalContext.get(webSocketServerArgsKey);
+                                break;
+                        }
+                    }
+
+                    await handlerMetadata.descriptor.value(...args);
+                } catch (error) {
+                    await handleError(error, connection);
+                }
+            },
+            drain: async (connection: ServerWebSocket<T>) => {
+                try {
+                    const pathnameKey = `${connection.data.pathname}:::drain`;
+                    const handlerMetadata = webSocketsMap.get(pathnameKey);
+
+                    if (!handlerMetadata) {
+                        return;
+                    }
+
+                    const argumentsMetadata = handlerMetadata.arguments || {};
+                    const args: Array<unknown> = [];
+
+                    for (const argumentMetadata of Object.values(argumentsMetadata)) {
+                        switch (argumentMetadata.type) {
+                            case webSocketConnectionArgsKey:
+                                args[argumentMetadata.index] = connection;
+                                break;
+                            case webSocketServerArgsKey:
+                                args[argumentMetadata.index] =
+                                    this.#globalContext.get(webSocketServerArgsKey);
+                                break;
+                        }
+                    }
+
+                    await handlerMetadata.descriptor.value(...args);
+                } catch (error) {
+                    await handleError(error, connection);
+                }
+            },
+            ping: async (connection: ServerWebSocket<T>, data) => {
+                try {
+                    const pathnameKey = `${connection.data.pathname}:::ping`;
+                    const handlerMetadata = webSocketsMap.get(pathnameKey);
+
+                    if (!handlerMetadata) {
+                        return;
+                    }
+
+                    const argumentsMetadata = handlerMetadata.arguments || {};
+                    const args: Array<unknown> = [];
+
+                    for (const argumentMetadata of Object.values(argumentsMetadata)) {
+                        switch (argumentMetadata.type) {
+                            case webSocketConnectionArgsKey:
+                                args[argumentMetadata.index] = connection;
+                                break;
+                            case webSocketMessageArgsKey:
+                                args[argumentMetadata.index] = !argumentMetadata.validationSchema
+                                    ? data
+                                    : await this.#argumentsResolver({
+                                          context: this.#globalContext,
+                                          data: data,
+                                          validationSchema: argumentMetadata.validationSchema,
+                                          argumentIndex: argumentMetadata.index,
+                                          funcName: handlerMetadata.methodName
+                                      });
+                                break;
+                            case webSocketServerArgsKey:
+                                args[argumentMetadata.index] =
+                                    this.#globalContext.get(webSocketServerArgsKey);
+                                break;
+                        }
+                    }
+
+                    await handlerMetadata.descriptor.value(...args);
+                } catch (error) {
+                    await handleError(error, connection);
+                }
+            },
+            pong: async (connection: ServerWebSocket<T>, data) => {
+                try {
+                    const pathnameKey = `${connection.data.pathname}:::pong`;
+                    const handlerMetadata = webSocketsMap.get(pathnameKey);
+
+                    if (!handlerMetadata) {
+                        return;
+                    }
+
+                    const argumentsMetadata = handlerMetadata.arguments || {};
+                    const args: Array<unknown> = [];
+
+                    for (const argumentMetadata of Object.values(argumentsMetadata)) {
+                        switch (argumentMetadata.type) {
+                            case webSocketConnectionArgsKey:
+                                args[argumentMetadata.index] = connection;
+                                break;
+                            case webSocketMessageArgsKey:
+                                args[argumentMetadata.index] = !argumentMetadata.validationSchema
+                                    ? data
+                                    : await this.#argumentsResolver({
+                                          context: this.#globalContext,
+                                          data: data,
+                                          validationSchema: argumentMetadata.validationSchema,
+                                          argumentIndex: argumentMetadata.index,
+                                          funcName: handlerMetadata.methodName
+                                      });
+                                break;
+                            case webSocketServerArgsKey:
+                                args[argumentMetadata.index] =
+                                    this.#globalContext.get(webSocketServerArgsKey);
+                                break;
+                        }
+                    }
+
+                    await handlerMetadata.descriptor.value(...args);
+                } catch (error) {
+                    await handleError(error, connection);
+                }
+            },
+            error: (error, connection) => handleError(error, connection)
         } satisfies WebSocketHandler<T>;
     }
 
@@ -745,15 +759,18 @@ export class Application<TRootClass extends Object = Object> {
                 method: method
             });
 
-            let upgradeResult: Response | undefined = this.finalizeResponse(
-                new Response(undefined, {
-                    ...Objects.serverErrorStatuses.INTERNAL_SERVER_ERROR,
-                    headers: responseHeaders
-                })
-            );
+            let upgradeResult: Response | undefined = undefined;
 
-            if (routeResult) {
+            if (!routeResult) {
+                upgradeResult = this.finalizeResponse(
+                    new Response(undefined, {
+                        ...Objects.clientErrorStatuses.NOT_FOUND,
+                        headers: responseHeaders
+                    })
+                );
+            } else {
                 context.set(routeModelArgsKey, routeResult.model);
+                context.set(paramsArgsKey, routeResult.parameters);
 
                 const authResult = await this.#pipesEnforcer({
                     type: "GUARDS",
@@ -778,10 +795,10 @@ export class Application<TRootClass extends Object = Object> {
                     });
 
                     const upgradeExecution = server.upgrade(request, {
-                        headers: request.headers,
+                        headers: responseHeaders,
                         data: {
                             method: request.method.toUpperCase(),
-                            pathname: url.pathname,
+                            pathname: `/${WebSocketRouter.thinAlias(url.pathname)}`,
                             data: await this.#pipesEnforcer({
                                 type: "WEBSOCKET",
                                 context: context
@@ -839,68 +856,30 @@ export class Application<TRootClass extends Object = Object> {
         headers?: TParamsType;
         cacheTimeInSeconds?: number;
     }) {
-        const pathname = `${path}/${url.pathname}`;
-        const cachedFile = this.#staticMap.get(pathname);
+        const file = Bun.file(`${path}/${url.pathname}`);
 
-        if (!cachedFile) {
-            const file = Bun.file(pathname);
-            const isFileExists = await file.exists();
+        if (!(await file.exists())) {
+            return;
+        }
 
-            if (isFileExists) {
-                if (headers) {
-                    for (const [key, value] of Object.entries(headers)) {
-                        responseHeaders.set(key, value);
-                    }
-                }
-
-                responseHeaders.set("Content-Type", file.type);
-
-                return this.finalizeResponse(
-                    new Response(await file.arrayBuffer(), {
-                        ...Objects.successfulStatuses.OK,
-                        headers: responseHeaders
-                    })
-                );
-            }
-        } else {
-            const isExpired = new Date() > cachedFile.expiredAt;
-
-            if (isExpired) {
-                this.#staticMap.delete(pathname);
-            }
-
-            const file = !isExpired ? cachedFile.file : Bun.file(pathname);
-            const isFileExists = await file.exists();
-
-            if (isFileExists) {
-                this.#staticMap.set(
-                    pathname,
-                    Object.freeze({
-                        expiredAt: TimeAdd(
-                            new Date(),
-                            this.#staticCacheTimeInSecond,
-                            ETimeUnit.seconds
-                        ),
-                        file: file
-                    })
-                );
-
-                if (headers) {
-                    for (const [key, value] of Object.entries(headers)) {
-                        responseHeaders.set(key, value);
-                    }
-                }
-
-                responseHeaders.set("Content-Type", file.type);
-
-                return this.finalizeResponse(
-                    new Response(await file.arrayBuffer(), {
-                        ...Objects.successfulStatuses.OK,
-                        headers: responseHeaders
-                    })
-                );
+        if (headers) {
+            for (const [key, value] of Object.entries(headers)) {
+                responseHeaders.set(key, value);
             }
         }
+
+        if (typeof cacheTimeInSeconds === "number" && !responseHeaders.has("Cache-Control")) {
+            responseHeaders.set("Cache-Control", `public, max-age=${cacheTimeInSeconds}`);
+        }
+
+        responseHeaders.set("Content-Type", file.type);
+
+        return this.finalizeResponse(
+            new Response(file, {
+                ...Objects.successfulStatuses.OK,
+                headers: responseHeaders
+            })
+        );
     }
 
     /**
@@ -1076,7 +1055,6 @@ export class Application<TRootClass extends Object = Object> {
             config: containerConfig
         } = containerMetadata || {};
 
-        //#region [Configuration(s)]
         const { config } = Object.freeze({
             config: {
                 ...(typeof options.config !== "function" ? options.config : await options.config()),
@@ -1093,9 +1071,7 @@ export class Application<TRootClass extends Object = Object> {
                     : await containerConfig())
             }
         });
-        //#endregion
 
-        //#region [Register config like an injection]
         injector.set(
             containerConfig &&
                 "key" in containerConfig &&
@@ -1105,9 +1081,7 @@ export class Application<TRootClass extends Object = Object> {
                 : configKey,
             config
         );
-        //#endregion
 
-        //#region [Run loader(s)]
         if (loaders) {
             const loaderFunctions = [];
 
@@ -1145,9 +1119,7 @@ export class Application<TRootClass extends Object = Object> {
                 injector.set(key, value);
             }
         }
-        //#endregion
 
-        //#region [Dependencies]
         if (dependencies) {
             for (const dependency of dependencies) {
                 const registerResult = injector.get(dependency);
@@ -1157,9 +1129,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
-        //#region [Middleware(s)]
         if (middlewares) {
             const middlwareChecker = (instance: unknown, _: unknown): _ is IMiddleware =>
                 !!instance;
@@ -1200,9 +1170,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
-        //#region [Guard(s)]
         if (guards) {
             const guardChecker = (instance: unknown, _: unknown): _ is IGuard => !!instance;
 
@@ -1226,9 +1194,7 @@ export class Application<TRootClass extends Object = Object> {
                 );
             }
         }
-        //#endregion
 
-        //#region [Interceptor(s)]
         if (interceptors) {
             const interceptorChecker = (instance: unknown, _: unknown): _ is IInterceptor =>
                 !!instance;
@@ -1271,9 +1237,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
-        //#region [Module(s)]
         if (modules) {
             const fullPrefix = [prefix.trim(), containerPrefix?.trim() || ""]
                 .filter((prefix) => prefix.length > 0)
@@ -1303,7 +1267,6 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
         return Object.freeze({
             startMiddlewareHandlers: startMiddlewareHandlers,
@@ -1369,7 +1332,6 @@ export class Application<TRootClass extends Object = Object> {
             .filter((prefix) => prefix.length > 0)
             .join("/");
 
-        //#region [Configuration(s)]
         const { config } = Object.freeze({
             config: !moduleConfig
                 ? undefined
@@ -1390,9 +1352,7 @@ export class Application<TRootClass extends Object = Object> {
                           : await moduleConfig())
                   }
         });
-        //#endregion
 
-        //#region [Register config like an injection]
         config &&
             injector.set(
                 moduleConfig &&
@@ -1403,9 +1363,7 @@ export class Application<TRootClass extends Object = Object> {
                     : configKey,
                 config
             );
-        //#endregion
 
-        //#region [Run loader(s)]
         if (loaders) {
             const loaderFunctions = [];
 
@@ -1444,9 +1402,7 @@ export class Application<TRootClass extends Object = Object> {
                 injector.set(key, value);
             }
         }
-        //#endregion
 
-        //#region [Dependencies]
         if (dependencies) {
             for (const dependency of dependencies) {
                 const registerResult = injector.get(dependency);
@@ -1456,9 +1412,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
-        //#region [Middleware(s)]
         if (middlewares) {
             const middlwareChecker = (instance: unknown, _: unknown): _ is IMiddleware =>
                 !!instance;
@@ -1499,9 +1453,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
-        //#region [Guard(s)]
         if (guards) {
             const guardChecker = (instance: unknown, _: unknown): _ is IGuard => !!instance;
 
@@ -1525,9 +1477,7 @@ export class Application<TRootClass extends Object = Object> {
                 );
             }
         }
-        //#endregion
 
-        //#region [Interceptor(s)]
         if (interceptors) {
             const interceptorChecker = (instance: unknown, _: unknown): _ is IInterceptor =>
                 !!instance;
@@ -1570,9 +1520,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
             }
         }
-        //#endregion
 
-        //#region [Controller(s)]
         if (controllers) {
             for (const controller of controllers) {
                 this.#controllerResolver({
@@ -1586,9 +1534,7 @@ export class Application<TRootClass extends Object = Object> {
                 });
             }
         }
-        //#endregion
 
-        //#region [WebSocket(s)]
         if (webSockets) {
             for (const webSocket of webSockets) {
                 this.#webSocketResolver({
@@ -1596,11 +1542,13 @@ export class Application<TRootClass extends Object = Object> {
                     injector: injector,
                     prefix: fullPrefix,
                     webSocketHttpRouterGroup: webSocketHttpRouterGroup,
-                    webSocketRouterGroup: webSocketRouterGroup
+                    webSocketRouterGroup: webSocketRouterGroup,
+                    guardHandlers: [...guardHandlers],
+                    openInterceptorHandlers: [...openInterceptorHandlers],
+                    closeInterceptorHandlers: [...closeInterceptorHandlers]
                 });
             }
         }
-        //#endregion
 
         return Object.freeze({
             startMiddlewareHandlers: startMiddlewareHandlers,
@@ -1822,7 +1770,12 @@ export class Application<TRootClass extends Object = Object> {
 
         const fullPrefix = `/${prefix}/${webSocketMetadata.prefix}`;
 
-        //#region [HTTP ROUTER]
+        if (/[:*(){}?+\\]/.test(fullPrefix)) {
+            throw Error(
+                `[${webSocketConstructor.name}] can not use dynamic path [${WebSocketRouter.thinAlias(fullPrefix)}], webSocket only supports static path.`
+            );
+        }
+
         const router = new HttpRouter({
             alias: fullPrefix,
             guardHandlers: guardHandlers,
@@ -1856,9 +1809,7 @@ export class Application<TRootClass extends Object = Object> {
         }
 
         webSocketHttpRouterGroup.add(router);
-        //#endregion
 
-        //#region [WEBSOCKET ROUTER]
         const webSocketRouter = new WebSocketRouter(fullPrefix);
 
         for (const [key, event] of Object.entries(webSocketMetadata.events)) {
@@ -1872,7 +1823,6 @@ export class Application<TRootClass extends Object = Object> {
 
         webSocketRouter.bind(webSocket);
         webSocketRouterGroup.addRouters(webSocketRouter);
-        //#endregion
 
         return Object.freeze({
             webSocketHttpRouterGroup: webSocketHttpRouterGroup,
@@ -1930,6 +1880,10 @@ export class Application<TRootClass extends Object = Object> {
 
         context.setOptions(contextOptions);
 
+        if (handlers?.length === 0) {
+            return type === "GUARDS" ? true : undefined;
+        }
+
         const httpServer =
                 context.get<Server<TWebSocketUpgradeData> | null | undefined>(
                     httpServerArgsKey,
@@ -1966,7 +1920,7 @@ export class Application<TRootClass extends Object = Object> {
                 const args = [];
                 const { func: handler, funcName: functionName, argumentsMetadata } = handlers[i];
 
-                for (const [, argMetadata] of Object.entries(argumentsMetadata)) {
+                for (const argMetadata of Object.values(argumentsMetadata)) {
                     switch (argMetadata.type) {
                         case contextArgsKey:
                             args[argMetadata.index] = !argMetadata.key
@@ -2054,7 +2008,7 @@ export class Application<TRootClass extends Object = Object> {
                 const args = [];
                 const { func: handler, funcName: functionName, argumentsMetadata } = handlers[i];
 
-                for (const [, argMetadata] of Object.entries(argumentsMetadata)) {
+                for (const argMetadata of Object.values(argumentsMetadata)) {
                     switch (argMetadata.type) {
                         case requestArgsKey:
                             args[argMetadata.index] = request;
@@ -2157,7 +2111,7 @@ export class Application<TRootClass extends Object = Object> {
                 const args = [];
                 const { func: handler, funcName: functionName, argumentsMetadata } = handlers[i];
 
-                for (const [, argMetadata] of Object.entries(argumentsMetadata)) {
+                for (const argMetadata of Object.values(argumentsMetadata)) {
                     switch (argMetadata.type) {
                         case requestArgsKey:
                             args[argMetadata.index] = request;
@@ -2253,7 +2207,7 @@ export class Application<TRootClass extends Object = Object> {
                 argumentsMetadata: controllerActionArgumentsMetadata
             } = routeModel;
 
-            for (const [, argMetadata] of Object.entries(controllerActionArgumentsMetadata)) {
+            for (const argMetadata of Object.values(controllerActionArgumentsMetadata)) {
                 switch (argMetadata.type) {
                     case requestArgsKey:
                         controllerActionArguments[argMetadata.index] = request;
@@ -2345,7 +2299,7 @@ export class Application<TRootClass extends Object = Object> {
                 argumentsMetadata: upgradeArgumentsMetadata
             } = routeModel;
 
-            for (const [, argMetadata] of Object.entries(upgradeArgumentsMetadata)) {
+            for (const argMetadata of Object.values(upgradeArgumentsMetadata)) {
                 switch (argMetadata.type) {
                     case requestArgsKey:
                         webSocketUpgradeArguments[argMetadata.index] = request;

@@ -61,7 +61,6 @@ export class Injector implements IInjector {
             );
         }
 
-        // Initialize dependencies injection
         const dependencies: TDefinition<unknown>[] =
             Reflect.getOwnMetadata(injectKey, definition) || [];
         const injections: unknown[] = dependencies.map((dependency) => this.get(dependency));

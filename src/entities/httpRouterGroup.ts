@@ -35,14 +35,19 @@ export class HttpRouterGroup {
         openInterceptorHandlers: TOpenInterceptorHandlers;
         closeInterceptorHandlers: TCloseInterceptorHandlers;
     }> | null {
+        const path = pathname.replace(/\/{2,}/g, "/").replace(/^\/|\/$/g, "");
+
         for (const router of this.#routers.values()) {
+            if (
+                router.alias &&
+                path !== router.alias &&
+                !path.startsWith(`${router.alias}/`) &&
+                /^[\w\-~/]+$/.test(router.alias)
+            ) {
+                continue;
+            }
+
             for (const route of router.routes.values()) {
-                const testResult = route.test({ pathname });
-
-                if (!testResult) {
-                    continue;
-                }
-
                 const execResult = route.exec({ pathname, method });
 
                 if (!execResult) {

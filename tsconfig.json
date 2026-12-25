@@ -105,5 +105,5 @@
         "useDefineForClassFields": true
     },
     "include": ["./src/**/*.ts"],
-    "exclude": ["./__test/**/*.ts"]
+    "exclude": ["./__test/**/*.ts", "./src/test/**/*.ts"]
 }

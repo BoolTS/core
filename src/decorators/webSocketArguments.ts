@@ -195,7 +195,8 @@ export const WebSocketError =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketErrorArgsKey, target.constructor, methodName) || {};
+            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,

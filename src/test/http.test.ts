@@ -1,0 +1,381 @@
+import type { IContext, ICustomValidator, THttpRouteModel } from "../index";
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+import {
+    Context,
+    Controller,
+    Delete,
+    Get,
+    HttpClientError,
+    HttpServer,
+    Keys,
+    Module,
+    Options,
+    Param,
+    Params,
+    Patch,
+    Post,
+    Put,
+    Query,
+    Request as Req,
+    RequestBody,
+    RequestHeader,
+    RequestHeaders,
+    ResponseHeaders,
+    RouteModel,
+    ValidationFailed
+} from "../index";
+import { muteConsole, startApp } from "./helpers";
+
+const validator: ICustomValidator<unknown, z.ZodType> = {
+    validate: async (data, schema) => {
+        const result = await schema.safeParseAsync(data);
+
+        return result.success ? result.data : new ValidationFailed(result.error.issues);
+    }
+};
+
+@Controller("items")
+class ItemController {
+    @Get()
+    list(@Query() query: unknown, @ResponseHeaders() headers: Headers) {
+        headers.set("Content-Type", "application/json");
+
+        return { query };
+    }
+
+    @Get("arguments/:id")
+    readArguments(
+        @Param("id") id: string,
+        @Params() params: Record<string, string>,
+        @RequestHeader("x-test") header: string,
+        @RequestHeaders() requestHeaders: Headers,
+        @Req() request: Request,
+        @HttpServer() server: { port: number },
+        @RouteModel() routeModel: THttpRouteModel,
+        @Context() context: IContext,
+        @Context(Keys.queryArgsKey) query: unknown,
+        @ResponseHeaders() headers: Headers
+    ) {
+        headers.set("Content-Type", "application/json");
+
+        return {
+            id,
+            params: { ...params },
+            header,
+            sameHeader: requestHeaders.get("x-test"),
+            method: request.method,
+            hasPort: server.port > 0,
+            funcName: routeModel.funcName,
+            hasContext: context.has(Keys.requestArgsKey, { isStatic: true }),
+            query
+        };
+    }
+
+    @Get("empty")
+    empty() {}
+
+    @Get("text")
+    text() {
+        return "text";
+    }
+
+    @Get("bytes")
+    bytes(@ResponseHeaders() headers: Headers) {
+        headers.set("Content-Type", "application/octet-stream");
+
+        return new Uint8Array([1, 2, 3]);
+    }
+
+    @Get("invalid-bytes")
+    invalidBytes(@ResponseHeaders() headers: Headers) {
+        headers.set("Content-Type", "application/octet-stream");
+
+        return "text";
+    }
+
+    @Get("status")
+    status(@Context() context: IContext) {
+        context.set(Keys.responseStatusArgsKey, 202, { isStatic: false });
+
+        return "accepted";
+    }
+
+    @Get("client-error")
+    clientError() {
+        throw new HttpClientError({ httpCode: 409, message: "Taken" });
+    }
+
+    @Get("crash")
+    async crash() {
+        throw new TypeError("crash");
+    }
+
+    @Post()
+    create(@RequestBody(z.object({ name: z.string().trim() })) body: { name: string }) {
+        return body.name;
+    }
+
+    @Post("raw")
+    raw(@RequestBody(undefined, "text") body: string) {
+        return body;
+    }
+
+    @Post("dynamic-schema")
+    dynamicSchema(
+        @RequestBody((context: IContext) =>
+            context.has(Keys.requestArgsKey, { isStatic: true }) ? z.number() : z.string()
+        )
+        body: number
+    ) {
+        return body + 1;
+    }
+
+    @Post("broken-schema")
+    brokenSchema(
+        @RequestBody(() => {
+            throw new Error("broken");
+        })
+        _body: unknown
+    ) {}
+
+    @Put(":id")
+    put(@Param("id", z.coerce.number()) id: number) {
+        return typeof id;
+    }
+
+    @Patch(":id")
+    patch() {
+        return "patched";
+    }
+
+    @Delete(":id")
+    delete() {
+        return "deleted";
+    }
+
+    @Options(":id")
+    options() {
+        return "unreachable";
+    }
+}
+
+@Module({ prefix: "v1", controllers: [ItemController] })
+class ItemModule {}
+
+describe("http application", () => {
+    let app: Awaited<ReturnType<typeof startApp>>;
+
+    const request = (path: string, init?: RequestInit) => fetch(`${app.url}/api/v1${path}`, init);
+    const post = (path: string, body: unknown) =>
+        request(path, { method: "POST", body: JSON.stringify(body) });
+
+    beforeAll(async () => {
+        app = await startApp(ItemModule, { prefix: "api" }, validator);
+    });
+
+    afterAll(() => app.stop());
+
+    test("resolves application, module and controller prefixes", async () => {
+        const response = await request("/items?a[b]=1&c=2");
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("x-powered-by")).toBe("Bool Typescript");
+        expect(await response.json()).toEqual({ query: { a: { b: "1" }, c: "2" } });
+        expect((await fetch(`${app.url}/items`)).status).toBe(404);
+    });
+
+    test("injects every kind of argument", async () => {
+        const response = await request("/items/arguments/9?q=1", { headers: { "x-test": "yes" } });
+
+        expect(await response.json()).toEqual({
+            id: "9",
+            params: { id: "9" },
+            header: "yes",
+            sameHeader: "yes",
+            method: "GET",
+            hasPort: true,
+            funcName: "readArguments",
+            hasContext: true,
+            query: { q: "1" }
+        });
+    });
+
+    test("infers response status", async () => {
+        expect((await request("/items/empty")).status).toBe(204);
+        expect((await request("/items/text")).status).toBe(200);
+        expect((await post("/items", { name: "a" })).status).toBe(201);
+        expect((await request("/items/status")).status).toBe(202);
+        expect((await request("/items/missing/route")).status).toBe(404);
+    });
+
+    test("serializes binary bodies", async () => {
+        expect(await (await request("/items/bytes")).bytes()).toEqual(new Uint8Array([1, 2, 3]));
+        expect((await request("/items/invalid-bytes")).status).toBe(500);
+    });
+
+    test("dispatches by method", async () => {
+        expect(await (await request("/items/1", { method: "PUT" })).text()).toBe("number");
+        expect(await (await request("/items/1", { method: "PATCH" })).text()).toBe("patched");
+        expect(await (await request("/items/1", { method: "DELETE" })).text()).toBe("deleted");
+    });
+
+    test("converts errors to responses", async () => {
+        const clientError = await request("/items/client-error");
+        const crash = await request("/items/crash");
+
+        expect(clientError.status).toBe(409);
+        expect(await clientError.json()).toMatchObject({ httpCode: 409, message: "Taken" });
+        expect(crash.status).toBe(500);
+        expect(await crash.json()).toEqual({ message: "crash", code: "TypeError" });
+    });
+
+    test("validates arguments", async () => {
+        expect(await (await post("/items", { name: " bool " })).text()).toBe("bool");
+
+        const invalid = await post("/items", { name: 1 });
+
+        expect(invalid.status).toBe(400);
+        expect((await invalid.json()).data[0].path).toEqual(["name"]);
+        expect((await request("/items/abc", { method: "PUT" })).status).toBe(400);
+    });
+
+    test("supports schema factories and body parsers", async () => {
+        expect(await (await post("/items/dynamic-schema", 1)).text()).toBe("2");
+        expect((await post("/items/dynamic-schema", "1")).status).toBe(400);
+        expect((await post("/items/broken-schema", 1)).status).toBe(500);
+        expect(
+            await (await request("/items/raw", { method: "POST", body: "raw" })).text()
+        ).toBe("raw");
+    });
+});
+
+describe("cors", () => {
+    test("allows every origin by default", async () => {
+        const app = await startApp(ItemModule);
+
+        try {
+            const response = await fetch(`${app.url}/v1/items`, { method: "OPTIONS" });
+
+            expect(response.status).toBe(204);
+            expect(response.headers.get("access-control-allow-origin")).toBe("*");
+            expect(response.headers.get("access-control-allow-headers")).toBe("*");
+            expect(response.headers.get("access-control-allow-credentials")).toBeNull();
+        } finally {
+            app.stop();
+        }
+    });
+
+    test("restricts origins, methods and headers", async () => {
+        const app = await startApp(ItemModule, {
+            cors: {
+                credentials: true,
+                origins: ["https://a.test", "https://b.test"],
+                methods: ["GET", "OPTIONS"],
+                headers: ["x-a", "x-b"]
+            }
+        });
+        const preflight = (origin: string) =>
+            fetch(`${app.url}/v1/items`, { method: "OPTIONS", headers: { origin } });
+
+        try {
+            const allowed = await preflight("https://b.test");
+            const denied = await preflight("https://c.test");
+
+            expect(allowed.status).toBe(204);
+            expect(allowed.headers.get("access-control-allow-origin")).toBe("https://b.test");
+            expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
+            expect(allowed.headers.get("access-control-allow-methods")).toBe("GET, OPTIONS");
+            expect(allowed.headers.get("access-control-allow-headers")).toBe("x-a, x-b");
+            expect(denied.status).toBe(417);
+            expect(denied.headers.get("access-control-allow-origin")).toBe("https://a.test");
+            expect((await fetch(`${app.url}/v1/items`, { method: "POST" })).status).toBe(405);
+        } finally {
+            app.stop();
+        }
+    });
+});
+
+describe("static files", () => {
+    test("serves files with headers and falls through to controllers", async () => {
+        const path = await mkdtemp(join(tmpdir(), "bool-core-"));
+
+        await Bun.write(join(path, "hello.txt"), "hello");
+
+        const app = await startApp(ItemModule, {
+            static: { path, headers: { "x-static": "1" }, cacheTimeInSeconds: 60 }
+        });
+
+        try {
+            for (let i = 0; i < 2; i++) {
+                const response = await fetch(`${app.url}/hello.txt`);
+
+                expect(await response.text()).toBe("hello");
+                expect(response.headers.get("x-static")).toBe("1");
+                expect(response.headers.get("content-type")).toContain("text/plain");
+            }
+
+            expect(await (await fetch(`${app.url}/v1/items/text`)).text()).toBe("text");
+            expect((await fetch(`${app.url}/missing.txt`)).status).toBe(404);
+        } finally {
+            app.stop();
+            await rm(path, { recursive: true, force: true });
+        }
+    });
+
+    test.each([
+        ["is omitted by default", {}, null],
+        ["uses cacheTimeInSeconds", { cacheTimeInSeconds: 60 }, "public, max-age=60"],
+        ["supports zero", { cacheTimeInSeconds: 0 }, "public, max-age=0"],
+        [
+            "prefers configured headers",
+            { cacheTimeInSeconds: 60, headers: { "cache-control": "no-store" } },
+            "no-store"
+        ]
+    ])("Cache-Control %s", async (_name, options, expected) => {
+        const path = await mkdtemp(join(tmpdir(), "bool-core-"));
+
+        await Bun.write(join(path, "hello.txt"), "before");
+
+        const app = await startApp(ItemModule, { static: { path, ...options } });
+
+        try {
+            const response = await fetch(`${app.url}/hello.txt`);
+
+            expect(response.headers.get("cache-control")).toBe(expected);
+            expect(await response.text()).toBe("before");
+
+            await Bun.write(join(path, "hello.txt"), "after");
+
+            expect(await (await fetch(`${app.url}/hello.txt`)).text()).toBe("after");
+            expect(
+                (await fetch(`${app.url}/missing.txt`)).headers.get("cache-control")
+            ).toBeNull();
+        } finally {
+            app.stop();
+            await rm(path, { recursive: true, force: true });
+        }
+    });
+});
+
+describe("logs", () => {
+    test("logs configured methods only", async () => {
+        const app = await startApp(ItemModule, { log: { methods: ["GET"] } });
+
+        try {
+            const calls = await muteConsole("info", async () => {
+                await fetch(`${app.url}/v1/items/text`);
+                await fetch(`${app.url}/v1/items/1`, { method: "DELETE" });
+            });
+
+            expect(calls).toHaveLength(1);
+            expect(String(calls[0]?.[0])).toContain("/v1/items/text");
+        } finally {
+            app.stop();
+        }
+    });
+});

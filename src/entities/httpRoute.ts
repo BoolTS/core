@@ -205,8 +205,8 @@ export class HttpRoute {
      */
     private _thinAlias(alias: string) {
         return alias
-            .replace(new RegExp("[/]{2,}", "g"), "/")
-            .replace(new RegExp("^[/]|[/]$", "g"), "");
+            .replace(/[/]{2,}/g, "/")
+            .replace(/^[/]|[/]$/g, "");
     }
 
     /**
@@ -214,15 +214,12 @@ export class HttpRoute {
      * @returns
      */
     get _fullPath(): string {
-        // Split path to start filter
         const pathSplited = this.alias.split("/");
 
         const blockFiltered = pathSplited.map((value, index) => {
-            // Initialize full parameter regex to validate
             let validateReg = new RegExp(":([a-z0-9A-Z_.-]{1,})(\\(.*?\\))", "g");
 
             if (!validateReg.test(value)) {
-                // Initialize key parameter regex to validate
                 validateReg = new RegExp(":([a-z0-9A-Z_.-]{1,})", "g");
 
                 if (!validateReg.test(value)) {
@@ -243,15 +240,12 @@ export class HttpRoute {
      * @returns
      */
     get _filteredPath(): string {
-        // Split path to start filter
         const pathSplited = this.alias.split("/");
 
-        //
         const blockFiltered = pathSplited.map((value, index) => {
             let validateReg = new RegExp(":([a-z0-9A-Z_.-]{1,})((.*?))", "g");
 
             if (!validateReg.test(value)) {
-                // Initialize key parameter regex to validate
                 validateReg = new RegExp(":([a-z0-9A-Z_.-]{1,})", "g");
 
                 if (!validateReg.test(value)) {

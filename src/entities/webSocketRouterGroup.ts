@@ -15,14 +15,8 @@ export class WebSocketRouterGroup {
      * @returns
      */
     public addRouters(...routers: Array<WebSocketRouter>): ThisType<WebSocketRouterGroup> {
-        for (let i = 0; i < routers.length; i++) {
-            if (!this.routers.includes(routers[i])) {
-                this.routers.push(routers[i]);
-            }
-        }
-
         for (const router of routers) {
-            if (!this.routers.includes(router)) {
+            if (!this.routers.some(({ alias }) => alias === router.alias)) {
                 this.routers.push(router);
             }
         }

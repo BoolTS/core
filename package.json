@@ -11,13 +11,16 @@
     },
     "description": "Core package for BoolTS framework",
     "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/qs": "^6.15.1",
-        "typescript": "^7.0.2"
+        "core-baseline": "npm:@bool-ts/core@2.4.3",
+        "mitata": "^1.0.34",
+        "typescript": "^7.1.2"
     },
     "files": [
         "./dist",
-        "./src"
+        "./src",
+        "!src/test"
     ],
     "homepage": "https://github.com/BoolTS/core#readme",
     "keywords": [
@@ -40,10 +43,12 @@
     "scripts": {
         "format": "bun fmt src",
         "build": "bun run --check ./app.build.ts && tsc --emitDeclarationOnly",
+        "test": "tsc -p ./src/test && bun test ./src/test",
+        "bench": "bun run ./bench/index.ts",
         "test:server": "bun --hot run __test/server/booljs/index.ts",
         "test:socket": "bun --hot run __test/client/socket.ts"
     },
-    "version": "2.4.3",
+    "version": "2.5.0",
     "type": "module",
     "main": "./dist/index.cjs",
     "module": "./dist/index.mjs",

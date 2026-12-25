@@ -1,4 +1,3 @@
-//#region [Informational]
 export const informationalStatuses = Object.freeze({
     CONTINUE: Object.freeze({
         status: 100,
@@ -16,9 +15,7 @@ export const informationalStatuses = Object.freeze({
 
 export type TInformationalStatuses =
     (typeof informationalStatuses)[keyof typeof informationalStatuses]["status"];
-//#endregion
 
-//#region [Successful]
 export const successfulStatuses = Object.freeze({
     OK: Object.freeze({
         status: 200,
@@ -64,9 +61,7 @@ export const successfulStatuses = Object.freeze({
 
 export type TSuccessfulStatuses =
     (typeof successfulStatuses)[keyof typeof successfulStatuses]["status"];
-//#endregion
 
-//#region [Redirection]
 export const redirectionStatuses = Object.freeze({
     MULTIPLE_CHOICES: Object.freeze({
         status: 300,
@@ -104,9 +99,7 @@ export const redirectionStatuses = Object.freeze({
 
 export type TRedirectionStatuses =
     (typeof redirectionStatuses)[keyof typeof redirectionStatuses]["status"];
-//#endregion
 
-//#region [Client error]
 export const clientErrorStatuses = Object.freeze({
     BAD_REQUEST: Object.freeze({
         status: 400,
@@ -228,9 +221,7 @@ export const clientErrorStatuses = Object.freeze({
 
 export type TClientErrorStatuses =
     (typeof clientErrorStatuses)[keyof typeof clientErrorStatuses]["status"];
-//#endregion
 
-//#region [Server error]
 export const serverErrorStatuses = Object.freeze({
     INTERNAL_SERVER_ERROR: Object.freeze({
         status: 500,
@@ -280,7 +271,6 @@ export const serverErrorStatuses = Object.freeze({
 
 export type TServerErrorStatuses =
     (typeof serverErrorStatuses)[keyof typeof serverErrorStatuses]["status"];
-//#endregion
 
 export const httpStatuses = Object.freeze({
     ...informationalStatuses,
