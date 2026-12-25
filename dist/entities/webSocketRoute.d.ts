@@ -24,7 +24,8 @@ export declare class WebSocketRoute {
      */
     bind(instance: Object): ThisType<WebSocketRoute>;
     /**
-     * Binds the handler to the instance, if there is one, and exposes its metadata
+     * Binds the handler to the instance, if there is one, and exposes its metadata.
+     * The original metadata is not changed, because every application of the same class shares it.
      * @returns frozen metadata of the event handler
      */
     execute(): Readonly<TWebSocketEventHandlerMetadata>;

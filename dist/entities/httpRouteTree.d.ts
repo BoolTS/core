@@ -19,8 +19,8 @@ export declare class HttpRouteTree {
     constructor(routers: Iterable<HttpRouter>);
     /**
      * Finds the routes which may match a path.
-     * Returns every route when URLPattern would normalize the path (encoding, dot segments),
-     * because the tree compares segments as they are.
+     * Returns every route when URLPattern would change the segments of the path,
+     * such as dot segments, backslashes or spaces. The path of a parsed URL never needs this.
      * @param path path without duplicated, leading and trailing slashes
      * @returns routes which may match, in declared order
      */
