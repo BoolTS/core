@@ -13,9 +13,9 @@
 
 </div>
 
-## 🚀 Highlights of v2.5.x
+## 🚀 Highlights of v2.6.x
 
-| Up to 290× | Up to 50× | Up to 14× |
+| Up to 1,500× | Up to 350× | Up to 7.6× |
 | :---: | :---: | :---: |
 | faster **404 lookup**<br>with 1,000 routes | faster **last-route lookup**<br>with 1,000 routes | faster **context reads** |
 
@@ -36,7 +36,7 @@
 bun add @bool-ts/core
 ```
 
-BoolTS runs on Bun; v2.5.x is tested with Bun 1.5. Enable legacy decorators in `tsconfig.json`:
+BoolTS runs on Bun; v2.6.x is tested with Bun 1.5. Enable legacy decorators in `tsconfig.json`:
 
 ```json
 {
@@ -84,48 +84,48 @@ curl http://localhost:3000/hello/bool
 
 ## 📊 Benchmarks
 
-v2.5.x compared with v2.4.3. Lower time is better.
+v2.6.x compared with v2.4.3. Lower time is better.
 
-**Find the last of 1,000 routes: 50× faster**
+**Find the last of 1,000 routes: 350× faster**
 
 ```text
-v2.4.3  ████████████████████████████████████████  517.49 µs
-v2.5.x  █                                          10.20 µs
+v2.4.3  ████████████████████████████████████████  513.82 µs
+v2.6.x  ▏                                           1.44 µs
 ```
 
-**Reject an unknown path with 1,000 routes: 290× faster**
+**Reject an unknown path with 1,000 routes: 1,500× faster**
 
 ```text
-v2.4.3  ████████████████████████████████████████  477.48 µs
-v2.5.x  ▏                                           1.65 µs
+v2.4.3  ████████████████████████████████████████  474.32 µs
+v2.6.x  ▏                                           0.31 µs
 ```
 
-**Find the last of 100 routes: 7.6× faster**
+**Find the last of 100 routes: 35× faster**
 
 ```text
-v2.4.3  ████████████████████████████████████████   51.52 µs
-v2.5.x  █████                                       6.72 µs
+v2.4.3  ████████████████████████████████████████   51.62 µs
+v2.6.x  █                                           1.44 µs
 ```
 
 ### Full results
 
-| Benchmark | Routes | v2.4.3 | v2.5.x | Change |
+| Benchmark | Routes | v2.4.3 | v2.6.x | Change |
 | :--- | ---: | ---: | ---: | :--- |
-| First route | 10 | 1.68 µs | 1.25 µs | 🟢 1.3× faster |
-| First route | 100 | 1.68 µs | 1.26 µs | 🟢 1.3× faster |
-| First route | 1,000 | 1.69 µs | 1.32 µs | 🟢 1.2× faster |
-| Last route | 10 | 6.35 µs | 6.35 µs | ⚪ same |
-| Last route | 100 | 51.52 µs | 6.72 µs | 🟢 **7.6× faster** |
-| Last route | 1,000 | 517.49 µs | 10.20 µs | 🟢 **50× faster** |
-| Unknown path | 10 | 4.78 µs | 149.83 ns | 🟢 **31× faster** |
-| Unknown path | 100 | 46.78 µs | 222.10 ns | 🟢 **210× faster** |
-| Unknown path | 1,000 | 477.48 µs | 1.65 µs | 🟢 **290× faster** |
-| Last route, dynamic prefix | 100 | 53.34 µs | 58.59 µs | 🟠 1.1× slower |
-| Context read, context options | – | 15.14 ns | 1.45 ns | 🟢 **10× faster** |
-| Context read, call options | – | 33.26 ns | 2.34 ns | 🟢 **14× faster** |
-| Context write | – | 21.54 ns | 12.24 ns | 🟢 1.7× faster |
+| First route | 10 | 1.67 µs | 1.42 µs | 🟢 1.1× faster |
+| First route | 100 | 1.71 µs | 1.46 µs | 🟢 1.1× faster |
+| First route | 1,000 | 1.67 µs | 1.43 µs | 🟢 1.1× faster |
+| Last route | 10 | 6.32 µs | 1.45 µs | 🟢 4.3× faster |
+| Last route | 100 | 51.62 µs | 1.44 µs | 🟢 **35× faster** |
+| Last route | 1,000 | 513.82 µs | 1.44 µs | 🟢 **350× faster** |
+| Unknown path | 10 | 4.79 µs | 159.86 ns | 🟢 **29× faster** |
+| Unknown path | 100 | 47.27 µs | 160.62 ns | 🟢 **290× faster** |
+| Unknown path | 1,000 | 474.32 µs | 307.54 ns | 🟢 **1,500× faster** |
+| Last route, dynamic prefix | 100 | 53.28 µs | 1.49 µs | 🟢 **35× faster** |
+| Context read, context options | – | 15.01 ns | 4.06 ns | 🟢 3.7× faster |
+| Context read, call options | – | 32.61 ns | 4.29 ns | 🟢 7.6× faster |
+| Context write | – | 19.89 ns | 10.96 ns | 🟢 1.8× faster |
 
-**Why it is faster:** the router now skips every controller whose static prefix does not match the path. Controllers with a dynamic prefix, such as `/:tenant/users`, cannot be skipped, so they do not benefit.
+**Why it is faster:** routes are kept in a tree of path segments, so a lookup only tests the few routes which can match, and its time barely grows with the number of routes. `URLPattern` still matches the path and reads its parameters.
 
 <details>
 <summary><b>How these were measured</b></summary>
@@ -134,7 +134,7 @@ v2.5.x  █████                                       6.72 µs
 
 - Apple M2 Pro, 16 GB RAM, Bun 1.5.0, [mitata](https://github.com/evanwashere/mitata), average time per iteration.
 - 10 routes per controller, each ending in a dynamic `:id` parameter.
-- The suite ran twice, with the version order swapped. Each row shows the run with the smaller gain for v2.5.x, and ratios are rounded down.
+- The suite ran twice, with the version order swapped. Each row shows the run with the smaller gain for v2.6.x, and ratios are rounded down.
 - These numbers cover route lookup and context access only. Network, body parsing, and your handlers are not included.
 
 Run them yourself from a clone of the [repository](https://github.com/BoolTS/core):
@@ -428,6 +428,27 @@ Colors stay on when logs go to a pipe or a file, such as in Docker or PM2. Set `
 | `idleTimeoutInSeconds` | Idle connection timeout |
 | `pipelineStrategy` | `FIFO` (default) or `FILO` order for `middleware.end` and `interceptor.close` |
 | `debug` | Print every request error to the console, and send the details of unexpected errors to the client. Do not use it in production |
+
+## 🔄 Upgrading from v2.5
+
+**Responses**
+
+- ⚠️ `0`, `false` and `""` returned by a controller are now sent to the client. Only `null` and `undefined` give `204`.
+- ⚠️ Unexpected errors give a generic `500` response, and their details go to the console. Turn on `debug` to send them to the client. `HttpClientError` and `HttpServerError` are sent as before.
+- Malformed bodies give `400` instead of `500`.
+
+**Request pipeline**
+
+- ⚠️ `interceptor.close` and `middleware.end` now run when a request fails too.
+- ⚠️ Schemas written as a `function` or a class are no longer skipped. A class is given to your validator as it is.
+
+**WebSocket**
+
+- ⚠️ When `cors.origins` is set, browsers on other origins get `403`. Pages on the same host and clients without an `Origin` header are allowed.
+
+**Logs**
+
+- The format of log lines has changed, and every request line shows its status. Use the new `Logger` to write lines with the same format.
 
 ## 🔄 Upgrading from v2.4.3
 
