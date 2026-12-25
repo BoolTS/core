@@ -252,8 +252,9 @@ export class Application<TRootClass extends Object = Object> {
 
     /**
      * Handles every request of the server: sets the CORS headers, checks the method,
-     * then goes to the webSocket upgrade, the preflight response, the static files or the controllers.
+     * then goes to the preflight response, the webSocket upgrade, the static files or the controllers.
      * Errors become JSON responses, and the request is logged when its method is in the log options.
+     * A request with an invalid `Host` header gets a 400 response.
      * Unexpected errors go to the console, the client only sees their details in debug mode.
      * @param request request to handle
      * @param server Bun server which received the request
@@ -276,9 +277,14 @@ export class Application<TRootClass extends Object = Object> {
             webSocketHttpRouterGroup
         } = await this.preLaunch();
 
+        if (!URL.canParse(request.url)) {
+            return this.finalizeResponse(
+                new Response(undefined, Objects.clientErrorStatuses.BAD_REQUEST)
+            );
+        }
+
         const start = performance.now(),
             url = new URL(request.url),
-            query = QsParse(url.searchParams.toString(), this.options.queryParser),
             origin = request.headers.get("origin") || "*",
             method = request.method.toUpperCase(),
             responseHeaders = new Headers();
@@ -288,8 +294,7 @@ export class Application<TRootClass extends Object = Object> {
             .set(httpServerArgsKey, server)
             .set(requestArgsKey, request)
             .set(requestHeaderArgsKey, request.headers)
-            .set(responseHeadersArgsKey, responseHeaders)
-            .set(queryArgsKey, query);
+            .set(responseHeadersArgsKey, responseHeaders);
 
         try {
             if (allowCredentials) {
@@ -304,6 +309,11 @@ export class Application<TRootClass extends Object = Object> {
                       ? allowOrigins[0]
                       : origin
             );
+
+            if (!allowOrigins.includes("*")) {
+                responseHeaders.set("Vary", "Origin");
+            }
+
             responseHeaders.set("Access-Control-Allow-Methods", allowMethods.join(", "));
             responseHeaders.set("Access-Control-Allow-Headers", allowHeaders.join(", "));
 
@@ -317,6 +327,24 @@ export class Application<TRootClass extends Object = Object> {
                     })
                 );
             }
+
+            if (request.method.toUpperCase() === "OPTIONS") {
+                return this.finalizeResponse(
+                    allowOrigins.includes("*") || allowOrigins.includes(origin)
+                        ? new Response(undefined, {
+                              ...Objects.successfulStatuses.NO_CONTENT,
+                              headers: responseHeaders
+                          })
+                        : new Response(undefined, {
+                              ...Objects.clientErrorStatuses.EXPECTATION_FAILED,
+                              headers: responseHeaders
+                          })
+                );
+            }
+
+            const query = this.#parseQuery(url);
+
+            context.set(queryArgsKey, query);
 
             const isUpgradable = isWebSocketUpgrade(request);
 
@@ -342,20 +370,6 @@ export class Application<TRootClass extends Object = Object> {
                     startMiddlewareHandlers: startMiddlewareHandlers,
                     endMiddlewareHandlers: endMiddlewareHandlers
                 });
-            }
-
-            if (request.method.toUpperCase() === "OPTIONS") {
-                return this.finalizeResponse(
-                    allowOrigins.includes("*") || allowOrigins.includes(origin)
-                        ? new Response(undefined, {
-                              ...Objects.successfulStatuses.NO_CONTENT,
-                              headers: responseHeaders
-                          })
-                        : new Response(undefined, {
-                              ...Objects.clientErrorStatuses.EXPECTATION_FAILED,
-                              headers: responseHeaders
-                          })
-                );
             }
 
             if (staticOption) {
@@ -492,6 +506,24 @@ export class Application<TRootClass extends Object = Object> {
                         .join(" - ")
                 );
             }
+        }
+    }
+
+    /**
+     * Parses the query string with the options of the application.
+     * Throws a 400 error when the query exceeds a limit of the parser.
+     * @param url parsed URL of the request
+     * @returns parsed query
+     */
+    #parseQuery(url: URL) {
+        try {
+            return QsParse(url.searchParams.toString(), this.options.queryParser);
+        } catch (error) {
+            if (!(error instanceof RangeError)) {
+                throw error;
+            }
+
+            throw new HttpClientError({ httpCode: 400, message: error.message });
         }
     }
 

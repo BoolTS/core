@@ -2,6 +2,7 @@ import type { IContext, ICustomValidator, THttpRouteModel } from "../index";
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -126,6 +127,20 @@ class ItemController {
     @Get("client-error")
     clientError() {
         throw new HttpClientError({ httpCode: 409, message: "Taken" });
+    }
+
+    @Get("bigint-error")
+    bigintError() {
+        throw new HttpClientError({ httpCode: 409, message: "Taken", data: { id: 1n } });
+    }
+
+    @Get("circular-error")
+    circularError() {
+        const cause: Record<string, unknown> = {};
+
+        cause["self"] = cause;
+
+        throw new Error("circular", { cause });
     }
 
     @Get("crash")
@@ -368,6 +383,26 @@ describe("http application", () => {
         expect(calls).toHaveLength(0);
     });
 
+    test("responds 400 when the host is invalid", async () => {
+        const { port } = new URL(app.url);
+        const response = await new Promise<string>((resolve, reject) => {
+            const socket = createConnection(Number(port), "localhost", () =>
+                socket.write(
+                    "GET /api/v1/items/text HTTP/1.1\r\nHost: a b[\r\nConnection: close\r\n\r\n"
+                )
+            );
+
+            socket.once("data", (data) => {
+                socket.destroy();
+                resolve(String(data));
+            });
+            socket.once("error", reject);
+        });
+
+        expect(response).toStartWith("HTTP/1.1 400");
+        expect(response).toContain("X-Powered-By: Bool Typescript");
+    });
+
     test("reads valid bodies and keeps the error of a body which is read twice", async () => {
         const form = new FormData();
 
@@ -393,6 +428,47 @@ describe("http application", () => {
         expect(
             await (await request("/items/raw", { method: "POST", body: "raw" })).text()
         ).toBe("raw");
+    });
+});
+
+describe("errors which can not be converted as they are", () => {
+    test.each([
+        ["bigint-error", false, 409, { httpCode: 409, message: "Taken" }],
+        ["bigint-error", true, 409, { httpCode: 409, message: "Taken" }],
+        ["circular-error", false, 500, { httpCode: 500, message: "Internal Server Error" }],
+        ["circular-error", true, 500, { message: "circular", code: "Error" }]
+    ])("%s keeps its status and message, debug: %p", async (path, debug, status, body) => {
+        const app = await startApp(ItemModule, { debug });
+
+        try {
+            await muteConsole("error", async () => {
+                const response = await fetch(`${app.url}/v1/items/${path}`);
+
+                expect(response.status).toBe(status);
+                expect(response.headers.get("access-control-allow-origin")).toBe("*");
+                expect(await response.json()).toEqual(body);
+            });
+        } finally {
+            app.stop();
+        }
+    });
+
+    test("responds 400 when the query exceeds a limit, except for preflight requests", async () => {
+        const app = await startApp(ItemModule, {
+            queryParser: { parameterLimit: 1, throwOnLimitExceeded: true }
+        });
+        const url = `${app.url}/v1/items?a=1&b=2`;
+
+        try {
+            const response = await fetch(url);
+
+            expect(response.status).toBe(400);
+            expect((await response.json()).message).toContain("Parameter limit exceeded");
+            expect((await fetch(url, { method: "OPTIONS" })).status).toBe(204);
+            expect((await fetch(`${app.url}/v1/items?a=1`)).status).toBe(200);
+        } finally {
+            app.stop();
+        }
     });
 });
 
@@ -436,6 +512,7 @@ describe("cors", () => {
             expect(response.headers.get("access-control-allow-origin")).toBe("*");
             expect(response.headers.get("access-control-allow-headers")).toBe("*");
             expect(response.headers.get("access-control-allow-credentials")).toBeNull();
+            expect(response.headers.get("vary")).toBeNull();
         } finally {
             app.stop();
         }
@@ -462,6 +539,8 @@ describe("cors", () => {
             expect(allowed.headers.get("access-control-allow-credentials")).toBe("true");
             expect(allowed.headers.get("access-control-allow-methods")).toBe("GET, OPTIONS");
             expect(allowed.headers.get("access-control-allow-headers")).toBe("x-a, x-b");
+            expect(allowed.headers.get("vary")).toBe("Origin");
+            expect(denied.headers.get("vary")).toBe("Origin");
             expect(denied.status).toBe(417);
             expect(denied.headers.get("access-control-allow-origin")).toBe("https://a.test");
             expect((await fetch(`${app.url}/v1/items`, { method: "POST" })).status).toBe(405);
