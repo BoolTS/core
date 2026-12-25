@@ -9,6 +9,7 @@ import {
     webSocketMessageArgsKey,
     webSocketServerArgsKey
 } from "../constants/keys";
+import { defineMetadata, getMetadata } from "../utils/metadata";
 
 export type TWebsocketArgumentsMetadata<TValidationSchema = unknown> =
     | {
@@ -49,7 +50,7 @@ export const WebSocketConnection =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
             {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
@@ -62,7 +63,7 @@ export const WebSocketConnection =
             }
         >;
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventArgumentsKey,
             webSocketEventArgumentsMetadata,
             target.constructor,
@@ -78,7 +79,7 @@ export const WebSocketServer =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
             {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
@@ -91,7 +92,7 @@ export const WebSocketServer =
             }
         >;
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventArgumentsKey,
             webSocketEventArgumentsMetadata,
             target.constructor,
@@ -107,7 +108,7 @@ export const WebSocketCloseCode =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
             {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
@@ -120,7 +121,7 @@ export const WebSocketCloseCode =
             }
         >;
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventArgumentsKey,
             webSocketEventArgumentsMetadata,
             target.constructor,
@@ -136,7 +137,7 @@ export const WebSocketCloseReason =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
             {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
@@ -149,7 +150,7 @@ export const WebSocketCloseReason =
             }
         >;
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventArgumentsKey,
             webSocketEventArgumentsMetadata,
             target.constructor,
@@ -165,7 +166,7 @@ export const WebSocketMessage =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
             {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
@@ -179,7 +180,7 @@ export const WebSocketMessage =
             }
         >;
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventArgumentsKey,
             webSocketEventArgumentsMetadata,
             target.constructor,
@@ -195,7 +196,7 @@ export const WebSocketError =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName) ||
             {};
 
         webSocketEventArgumentsMetadata[`argumentIndexes.${parameterIndex}`] = {
@@ -208,7 +209,7 @@ export const WebSocketError =
             }
         >;
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventArgumentsKey,
             webSocketEventArgumentsMetadata,
             target.constructor,

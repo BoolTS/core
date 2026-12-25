@@ -2,6 +2,7 @@ import type { TConstructor } from "../utils";
 import type { THttpMetadata } from "./http";
 
 import { controllerHttpKey, controllerKey } from "../constants/keys";
+import { defineMetadata, getMetadata } from "../utils/metadata";
 
 export type TControllerMetadata = Required<{
     prefix: string;
@@ -13,10 +14,10 @@ export const Controller =
     (target: T) => {
         const metadata: TControllerMetadata = {
             prefix: !prefix?.startsWith("/") ? `/${prefix || ""}` : prefix,
-            httpMetadata: [...(Reflect.getOwnMetadata(controllerHttpKey, target) || [])]
+            httpMetadata: [...(getMetadata(controllerHttpKey, target) || [])]
         };
 
-        Reflect.defineMetadata(controllerKey, metadata, target);
+        defineMetadata(controllerKey, metadata, target);
     };
 
 export default Controller;

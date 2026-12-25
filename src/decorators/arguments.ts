@@ -14,6 +14,8 @@ import {
 } from "../constants/keys";
 import type { IContext } from "../interfaces";
 
+import { defineMetadata, getMetadata } from "../utils/metadata";
+
 export type TArgumentsMetadata<TValidationSchema = unknown> =
     | {
           index: number;
@@ -92,7 +94,7 @@ export const RequestHeaders =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -105,7 +107,7 @@ export const RequestHeaders =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const RequestHeader =
@@ -119,7 +121,7 @@ export const RequestHeader =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -133,7 +135,7 @@ export const RequestHeader =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const RequestBody =
@@ -147,7 +149,7 @@ export const RequestBody =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -161,7 +163,7 @@ export const RequestBody =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const Params =
@@ -172,7 +174,7 @@ export const Params =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -185,7 +187,7 @@ export const Params =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const Param =
@@ -199,7 +201,7 @@ export const Param =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -213,7 +215,7 @@ export const Param =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const Query =
@@ -224,7 +226,7 @@ export const Query =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -237,7 +239,7 @@ export const Query =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const Request =
@@ -248,7 +250,7 @@ export const Request =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -260,7 +262,7 @@ export const Request =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const ResponseHeaders =
@@ -271,7 +273,7 @@ export const ResponseHeaders =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -283,7 +285,7 @@ export const ResponseHeaders =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const Context =
@@ -294,7 +296,7 @@ export const Context =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -307,7 +309,7 @@ export const Context =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const RouteModel =
@@ -318,7 +320,7 @@ export const RouteModel =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -330,7 +332,7 @@ export const RouteModel =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };
 
 export const HttpServer =
@@ -341,7 +343,7 @@ export const HttpServer =
         }
 
         const metadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         metadata[`argumentIndexes.${parameterIndex}`] = {
             index: parameterIndex,
@@ -353,5 +355,5 @@ export const HttpServer =
             }
         >;
 
-        Reflect.defineMetadata(argumentsKey, metadata, target.constructor, methodName);
+        defineMetadata(argumentsKey, metadata, target.constructor, methodName);
     };

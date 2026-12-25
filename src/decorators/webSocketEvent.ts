@@ -4,6 +4,7 @@ import type {
 } from "./webSocketArguments";
 
 import { webSocketEventArgumentsKey, webSocketEventKey } from "../constants/keys";
+import { defineMetadata, getMetadata } from "../utils/metadata";
 
 export type TWebSocketEventHandlerMetadata = Required<{
     methodName: string;
@@ -33,7 +34,7 @@ export const WebSocketEvent =
         }
 
         const webSocketEventArgumentsMetadata: TWebsocketArgumentsMetadataGroup | undefined =
-            Reflect.getOwnMetadata(webSocketEventArgumentsKey, target.constructor, methodName);
+            getMetadata(webSocketEventArgumentsKey, target.constructor, methodName);
 
         const webSocketEventMetadata: TWebSocketEventHandlerMetadata = Object.freeze({
             methodName: methodName,
@@ -42,17 +43,17 @@ export const WebSocketEvent =
         });
 
         const webSocketMetadata: TWebSocketEventMetadata = {
-            ...(Reflect.getOwnMetadata(webSocketEventKey, target.constructor) || undefined),
+            ...(getMetadata(webSocketEventKey, target.constructor) || undefined),
             [eventName]: webSocketEventMetadata
         };
 
-        Reflect.defineMetadata(
+        defineMetadata(
             webSocketEventKey,
             webSocketEventMetadata,
             target.constructor,
             methodName
         );
-        Reflect.defineMetadata(webSocketEventKey, webSocketMetadata, target.constructor);
+        defineMetadata(webSocketEventKey, webSocketMetadata, target.constructor);
     };
 
 export default WebSocket;

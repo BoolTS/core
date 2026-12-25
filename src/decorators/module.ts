@@ -10,6 +10,7 @@ import {
     moduleKey,
     webSocketKey
 } from "../constants/keys";
+import { defineMetadata, hasMetadata } from "../utils/metadata";
 
 type TInstances = Array<TConstructor>;
 type TLoaders<TConfig extends {} = {}> = Record<
@@ -57,7 +58,7 @@ export const Module =
         args?: TModuleOptions<TConfig>
     ) =>
     (target: K) => {
-        if (Reflect.hasOwnMetadata(containerKey, target)) {
+        if (hasMetadata(containerKey, target)) {
             throw new Error(
                 `Conflict detected! ${target.name} class cannot be both a Module and a Container.`
             );
@@ -68,7 +69,7 @@ export const Module =
 
         if (middlewares) {
             for (let i = 0; i < middlewares.length; i++) {
-                if (!Reflect.getOwnMetadataKeys(middlewares[i]).includes(middlewareKey)) {
+                if (!hasMetadata(middlewareKey, middlewares[i])) {
                     throw Error(`${middlewares[i].name} is not a middleware.`);
                 }
             }
@@ -76,7 +77,7 @@ export const Module =
 
         if (guards) {
             for (let i = 0; i < guards.length; i++) {
-                if (!Reflect.getOwnMetadataKeys(guards[i]).includes(guardKey)) {
+                if (!hasMetadata(guardKey, guards[i])) {
                     throw Error(`${guards[i].name} is not a guard.`);
                 }
             }
@@ -84,7 +85,7 @@ export const Module =
 
         if (interceptors) {
             for (let i = 0; i < interceptors.length; i++) {
-                if (!Reflect.getOwnMetadataKeys(interceptors[i]).includes(interceptorKey)) {
+                if (!hasMetadata(interceptorKey, interceptors[i])) {
                     throw Error(`${interceptors[i].name} is not a interceptor.`);
                 }
             }
@@ -92,7 +93,7 @@ export const Module =
 
         if (controllers) {
             for (let i = 0; i < controllers.length; i++) {
-                if (!Reflect.getOwnMetadataKeys(controllers[i]).includes(controllerKey)) {
+                if (!hasMetadata(controllerKey, controllers[i])) {
                     throw Error(`${controllers[i].name} is not a controller.`);
                 }
             }
@@ -100,7 +101,7 @@ export const Module =
 
         if (dependencies) {
             for (let i = 0; i < dependencies.length; i++) {
-                if (!Reflect.getOwnMetadataKeys(dependencies[i]).includes(injectableKey)) {
+                if (!hasMetadata(injectableKey, dependencies[i])) {
                     throw Error(`${dependencies[i].name} is not an injectable.`);
                 }
             }
@@ -108,13 +109,13 @@ export const Module =
 
         if (webSockets) {
             for (let i = 0; i < webSockets.length; i++) {
-                if (!Reflect.getOwnMetadataKeys(webSockets[i]).includes(webSocketKey)) {
+                if (!hasMetadata(webSocketKey, webSockets[i])) {
                     throw Error(`${webSockets[i].name} is not a websocket gateway.`);
                 }
             }
         }
 
-        Reflect.defineMetadata(moduleKey, args, target);
+        defineMetadata(moduleKey, args, target);
     };
 
 export default Module;

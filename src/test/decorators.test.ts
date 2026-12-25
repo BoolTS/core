@@ -12,6 +12,7 @@ import {
     WebSocket,
     WebSocketEvent
 } from "../index";
+import { getMetadata, hasMetadata } from "../utils/metadata";
 
 class Plain {}
 
@@ -26,7 +27,7 @@ describe("class decorators", () => {
             find() {}
         }
 
-        expect(Reflect.getOwnMetadata(Keys.controllerKey, UserController)).toMatchObject({
+        expect(getMetadata(Keys.controllerKey, UserController)).toMatchObject({
             prefix: "/users",
             httpMetadata: [{ path: "/:id", httpMethod: "GET", methodName: "find" }]
         });
@@ -36,7 +37,7 @@ describe("class decorators", () => {
         @Guard()
         class InvalidGuard {}
 
-        expect(Reflect.getOwnMetadataKeys(InvalidGuard)).not.toContain(Keys.guardKey);
+        expect(hasMetadata(Keys.guardKey, InvalidGuard)).toBe(false);
     });
 
     test("WebSocket standardizes its prefix and collects events", () => {
@@ -46,7 +47,7 @@ describe("class decorators", () => {
             onOpen() {}
         }
 
-        const metadata = Reflect.getOwnMetadata(Keys.webSocketKey, ChatSocket);
+        const metadata = getMetadata(Keys.webSocketKey, ChatSocket);
 
         expect(metadata.prefix).toBe("/chat");
         expect(Object.keys(metadata.events)).toEqual(["open"]);

@@ -1,6 +1,7 @@
 import type { TConstructor } from "../utils";
 
 import { guardKey } from "../constants/keys";
+import { defineMetadata } from "../utils/metadata";
 
 export type TGuardMetadata = undefined;
 
@@ -13,7 +14,7 @@ export const Guard =
 
         const metadata = undefined;
 
-        Reflect.defineMetadata(guardKey, metadata, target);
+        defineMetadata(guardKey, metadata, target);
 
         return target;
     };

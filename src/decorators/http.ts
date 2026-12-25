@@ -1,6 +1,7 @@
 import type { TArgumentsMetadataCollection } from "./arguments";
 
 import { argumentsKey, controllerHttpKey } from "../constants/keys";
+import { defineMetadata, getMetadata } from "../utils/metadata";
 
 export type TRoute = {
     path: string;
@@ -23,10 +24,10 @@ const defaultDecorator =
         }
 
         const argumentsMetadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target.constructor, methodName) || {};
+            getMetadata(argumentsKey, target.constructor, methodName) || {};
 
         const metadata: THttpMetadata = [
-            ...(Reflect.getOwnMetadata(controllerHttpKey, target.constructor) || []),
+            ...(getMetadata(controllerHttpKey, target.constructor) || []),
             {
                 path: !path.startsWith("/") ? `/${path}` : path,
                 httpMethod: method.toUpperCase(),
@@ -36,7 +37,7 @@ const defaultDecorator =
             }
         ];
 
-        Reflect.defineMetadata(controllerHttpKey, metadata, target.constructor);
+        defineMetadata(controllerHttpKey, metadata, target.constructor);
     };
 
 /**

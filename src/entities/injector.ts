@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import {
     controllerKey,
     guardKey,
@@ -8,6 +7,7 @@ import {
     middlewareKey,
     webSocketKey
 } from "../constants/keys";
+import { getMetadata, hasInheritedMetadata } from "../utils/metadata";
 
 type TDefinition<T = unknown> = { new (...args: unknown[]): T } | string | symbol;
 
@@ -51,8 +51,6 @@ export class Injector implements IInjector {
             return undefined;
         }
 
-        const ownMetadataKeys = Reflect.getMetadataKeys(definition);
-
         if (
             ![
                 injectableKey,
@@ -61,7 +59,7 @@ export class Injector implements IInjector {
                 guardKey,
                 interceptorKey,
                 webSocketKey
-            ].some((value) => ownMetadataKeys.includes(value))
+            ].some((key) => hasInheritedMetadata(key, definition))
         ) {
             throw Error(
                 "Missing dependency declaration, please check @Injectable() used on dependency(ies)."
@@ -69,7 +67,7 @@ export class Injector implements IInjector {
         }
 
         const dependencies: TDefinition<unknown>[] =
-            Reflect.getOwnMetadata(injectKey, definition) || [];
+            getMetadata(injectKey, definition) || [];
         const injections: unknown[] = dependencies.map((dependency) => this.get(dependency));
         const instance = new definition(...injections);
 

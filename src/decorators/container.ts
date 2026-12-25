@@ -9,6 +9,7 @@ import {
     middlewareKey,
     moduleKey
 } from "../constants/keys";
+import { defineMetadata, getMetadata, hasMetadata } from "../utils/metadata";
 
 type TLoaders<TConfig extends {} = {}> = Record<
     string | symbol,
@@ -55,7 +56,7 @@ export const Container =
     (target: K) => {
         const { modules, middlewares, guards, interceptors, dependencies } = args || {};
 
-        if (Reflect.hasOwnMetadata(moduleKey, target)) {
+        if (hasMetadata(moduleKey, target)) {
             throw new Error(
                 `Conflict detected! ${target.name} class cannot be both a Module and a Container.`
             );
@@ -65,11 +66,11 @@ export const Container =
             const modulePrefixes: string[] = [];
 
             for (const module of modules) {
-                if (!Reflect.getOwnMetadataKeys(module).includes(moduleKey)) {
+                if (!hasMetadata(moduleKey, module)) {
                     throw Error(`[${module.name}] is not a module.`);
                 }
 
-                const moduleMetadata: TModuleMetadata = Reflect.getOwnMetadata(moduleKey, module);
+                const moduleMetadata: TModuleMetadata = getMetadata(moduleKey, module);
 
                 if (modulePrefixes.includes(moduleMetadata?.prefix || "")) {
                     throw new Error(`Duplicated prefix of module [${module.name}].`);
@@ -79,7 +80,7 @@ export const Container =
 
         if (middlewares) {
             for (const middleware of middlewares) {
-                if (!Reflect.getOwnMetadataKeys(middleware).includes(middlewareKey)) {
+                if (!hasMetadata(middlewareKey, middleware)) {
                     throw Error(`[${middleware.name}] is not a middleware.`);
                 }
             }
@@ -87,7 +88,7 @@ export const Container =
 
         if (guards) {
             for (const guard of guards) {
-                if (!Reflect.getOwnMetadataKeys(guard).includes(guardKey)) {
+                if (!hasMetadata(guardKey, guard)) {
                     throw Error(`[${guard.name}] is not a guard.`);
                 }
             }
@@ -95,7 +96,7 @@ export const Container =
 
         if (interceptors) {
             for (const interceptor of interceptors) {
-                if (!Reflect.getOwnMetadataKeys(interceptor).includes(interceptorKey)) {
+                if (!hasMetadata(interceptorKey, interceptor)) {
                     throw Error(`${interceptor.name} is not a middleware.`);
                 }
             }
@@ -103,13 +104,13 @@ export const Container =
 
         if (dependencies) {
             for (const dependency of dependencies) {
-                if (!Reflect.getOwnMetadataKeys(dependency).includes(injectableKey)) {
+                if (!hasMetadata(injectableKey, dependency)) {
                     throw Error(`${dependency.name} is not an injectable.`);
                 }
             }
         }
 
-        Reflect.defineMetadata(containerKey, args, target);
+        defineMetadata(containerKey, args, target);
     };
 
 export default Container;

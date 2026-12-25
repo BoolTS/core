@@ -305,6 +305,52 @@ class PrivateController {
 export class PrivateModule {}
 ```
 
+### Custom decorators
+
+Create your own decorators to describe controllers and actions, then read them in a guard, interceptor or middleware. No metadata package is needed:
+
+```typescript
+import type { IGuard, THttpRouteModel } from "@bool-ts/core";
+
+import { Controller, createDecorator, Get, Guard, RequestHeader, RouteModel } from "@bool-ts/core";
+
+const Roles = createDecorator((...roles: Array<"admin" | "member">) => roles);
+
+@Guard()
+class RolesGuard implements IGuard {
+    enforce(@RouteModel() route: THttpRouteModel, @RequestHeader("x-role") role?: string) {
+        const roles = Roles.get(route);
+
+        return !roles || roles.some((value) => value === role) || "FORBIDDEN";
+    }
+}
+
+@Roles("member")
+@Controller("posts")
+class PostController {
+    @Get()
+    list() {
+        return "Members only";
+    }
+
+    @Roles("admin")
+    @Get("reports")
+    reports() {
+        return "Admins only";
+    }
+}
+```
+
+| Function | Decorates |
+| :--- | :--- |
+| `createDecorator` | Classes and methods. The value of the method takes priority over the value of the class |
+| `createClassDecorator` | Classes only |
+| `createMethodDecorator` | Methods only |
+
+Each decorator has `get(route)`, which returns the value or `undefined`, and `has(route)`. Without a function, the value is `true`: `const Public = createDecorator()`.
+
+> The global functions of `reflect-metadata`, such as `Reflect.defineMetadata`, are still loaded for existing applications. This will stop in v3, so prefer the functions above, or import `reflect-metadata` yourself.
+
 ### WebSocket
 
 The value returned by `upgrade` is available as `connection.data.data`. Connect to this gateway at `ws://localhost:3000/chat?name=neo`:

@@ -1,10 +1,11 @@
 import type { TConstructor } from "../utils";
 
 import { injectableKey } from "../constants/keys";
+import { defineMetadata } from "../utils/metadata";
 
 export const Injectable =
     <T extends TConstructor>() =>
     (target: T) =>
-        Reflect.defineMetadata(injectableKey, undefined, target);
+        defineMetadata(injectableKey, undefined, target);
 
 export default Injectable;

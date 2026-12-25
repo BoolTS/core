@@ -3,6 +3,7 @@ import type { TArgumentsMetadataCollection } from "./arguments";
 import type { TWebSocketEventMetadata } from "./webSocketEvent";
 
 import { argumentsKey, webSocketEventKey, webSocketKey } from "../constants/keys";
+import { defineMetadata, getMetadata } from "../utils/metadata";
 
 export type TWebSocketHttpRouteMetadata = {
     path: string;
@@ -38,7 +39,7 @@ export const WebSocket =
         const descriptor = Object.getOwnPropertyDescriptor(target.prototype, "upgrade");
 
         const argumentsMetadata: TArgumentsMetadataCollection =
-            Reflect.getOwnMetadata(argumentsKey, target, "upgrade") || {};
+            getMetadata(argumentsKey, target, "upgrade") || {};
 
         const httpMetadata: TWebSocketHttpMetadata = [
             {
@@ -59,11 +60,11 @@ export const WebSocket =
 
         const metadata: TWebSocketMetadata = {
             prefix: !prefix?.startsWith("/") ? `/${prefix || ""}` : prefix,
-            events: Reflect.getOwnMetadata(webSocketEventKey, target) || {},
+            events: getMetadata(webSocketEventKey, target) || {},
             httpMetadata: httpMetadata
         };
 
-        Reflect.defineMetadata(webSocketKey, metadata, target);
+        defineMetadata(webSocketKey, metadata, target);
     };
 
 export default WebSocket;

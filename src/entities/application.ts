@@ -86,6 +86,7 @@ import { ValidationFailed } from "./validationFailed";
 import { WebSocketRoute } from "./webSocketRoute";
 import { WebSocketRouter } from "./webSocketRouter";
 import { WebSocketRouterGroup } from "./webSocketRouterGroup";
+import { getMetadata, hasMetadata } from "../utils/metadata";
 
 const requestLogger = new Logger("Http");
 const webSocketLogger = new Logger("WebSocket");
@@ -114,15 +115,15 @@ export class Application<TRootClass extends Object = Object> {
         private readonly classConstructor: TConstructor<TRootClass>,
         private readonly options: TApplicationOptions
     ) {
-        const metadataKeys = Reflect.getOwnMetadataKeys(classConstructor);
+        const isContainer = hasMetadata(containerKey, classConstructor);
 
-        if (!metadataKeys.includes(containerKey) && !metadataKeys.includes(moduleKey)) {
+        if (!isContainer && !hasMetadata(moduleKey, classConstructor)) {
             throw Error(
                 `Can not detect! ${classConstructor.name} class is not a container or module.`
             );
         }
 
-        this.#type = !metadataKeys.includes(containerKey) ? "MODULE" : "CONTAINER";
+        this.#type = !isContainer ? "MODULE" : "CONTAINER";
 
         this.#resolutedOptions = Object.freeze({
             allowLogsMethods: this.options?.log?.methods || [],
@@ -1173,12 +1174,12 @@ export class Application<TRootClass extends Object = Object> {
         webSocketHttpRouterGroup?: HttpRouterGroup;
         webSocketRouterGroup?: WebSocketRouterGroup;
     }) {
-        if (!Reflect.getOwnMetadataKeys(containerClass).includes(containerKey)) {
+        if (!hasMetadata(containerKey, containerClass)) {
             throw Error(`[${containerClass.name}] is not a container.`);
         }
 
         const injector = !extendInjector ? new Injector() : new Injector(extendInjector);
-        const containerMetadata: TContainerMetadata = Reflect.getOwnMetadata(
+        const containerMetadata: TContainerMetadata = getMetadata(
             containerKey,
             containerClass
         );
@@ -1272,7 +1273,7 @@ export class Application<TRootClass extends Object = Object> {
 
                 if (instance.start && typeof instance.start === "function") {
                     const argumentsMetadata: TArgumentsMetadataCollection =
-                        Reflect.getOwnMetadata(argumentsKey, middleware, "start") || {};
+                        getMetadata(argumentsKey, middleware, "start") || {};
 
                     startMiddlewareHandlers.push(
                         Object.freeze({
@@ -1286,7 +1287,7 @@ export class Application<TRootClass extends Object = Object> {
 
                 if (instance.end && typeof instance.end === "function") {
                     const argumentsMetadata: TArgumentsMetadataCollection =
-                        Reflect.getOwnMetadata(argumentsKey, middleware, "end") || {};
+                        getMetadata(argumentsKey, middleware, "end") || {};
 
                     endMiddlewareHandlers.push(
                         Object.freeze({
@@ -1311,7 +1312,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
 
                 const argumentsMetadata: TArgumentsMetadataCollection =
-                    Reflect.getOwnMetadata(argumentsKey, guard, "enforce") || {};
+                    getMetadata(argumentsKey, guard, "enforce") || {};
 
                 guardHandlers.push(
                     Object.freeze({
@@ -1338,7 +1339,7 @@ export class Application<TRootClass extends Object = Object> {
                 if (instance) {
                     if (instance.open && typeof instance.open === "function") {
                         const argumentsMetadata: TArgumentsMetadataCollection =
-                            Reflect.getOwnMetadata(argumentsKey, interceptor, "open") || {};
+                            getMetadata(argumentsKey, interceptor, "open") || {};
 
                         openInterceptorHandlers.push(
                             Object.freeze({
@@ -1352,7 +1353,7 @@ export class Application<TRootClass extends Object = Object> {
 
                     if (instance.close && typeof instance.close === "function") {
                         const argumentsMetadata: TArgumentsMetadataCollection =
-                            Reflect.getOwnMetadata(argumentsKey, interceptor, "close") || {};
+                            getMetadata(argumentsKey, interceptor, "close") || {};
 
                         closeInterceptorHandlers.push(
                             Object.freeze({
@@ -1451,12 +1452,12 @@ export class Application<TRootClass extends Object = Object> {
         webSocketHttpRouterGroup?: HttpRouterGroup;
         webSocketRouterGroup?: WebSocketRouterGroup;
     }) {
-        if (!Reflect.getOwnMetadataKeys(moduleClass).includes(moduleKey)) {
+        if (!hasMetadata(moduleKey, moduleClass)) {
             throw Error(`[${moduleClass.name}] is not a module.`);
         }
 
         const injector = !extendInjector ? new Injector() : new Injector(extendInjector);
-        const moduleMetadata: TModuleMetadata = Reflect.getOwnMetadata(moduleKey, moduleClass);
+        const moduleMetadata: TModuleMetadata = getMetadata(moduleKey, moduleClass);
 
         const {
             loaders,
@@ -1558,7 +1559,7 @@ export class Application<TRootClass extends Object = Object> {
 
                 if (instance.start && typeof instance.start === "function") {
                     const argumentsMetadata: TArgumentsMetadataCollection =
-                        Reflect.getOwnMetadata(argumentsKey, middleware, "start") || {};
+                        getMetadata(argumentsKey, middleware, "start") || {};
 
                     startMiddlewareHandlers.push(
                         Object.freeze({
@@ -1572,7 +1573,7 @@ export class Application<TRootClass extends Object = Object> {
 
                 if (instance.end && typeof instance.end === "function") {
                     const argumentsMetadata: TArgumentsMetadataCollection =
-                        Reflect.getOwnMetadata(argumentsKey, middleware, "end") || {};
+                        getMetadata(argumentsKey, middleware, "end") || {};
 
                     endMiddlewareHandlers.push(
                         Object.freeze({
@@ -1597,7 +1598,7 @@ export class Application<TRootClass extends Object = Object> {
                 }
 
                 const argumentsMetadata: TArgumentsMetadataCollection =
-                    Reflect.getOwnMetadata(argumentsKey, guard, "enforce") || {};
+                    getMetadata(argumentsKey, guard, "enforce") || {};
 
                 guardHandlers.push(
                     Object.freeze({
@@ -1624,7 +1625,7 @@ export class Application<TRootClass extends Object = Object> {
                 if (instance) {
                     if (instance.open && typeof instance.open === "function") {
                         const argumentsMetadata: TArgumentsMetadataCollection =
-                            Reflect.getOwnMetadata(argumentsKey, interceptor, "open") || {};
+                            getMetadata(argumentsKey, interceptor, "open") || {};
 
                         openInterceptorHandlers.push(
                             Object.freeze({
@@ -1638,7 +1639,7 @@ export class Application<TRootClass extends Object = Object> {
 
                     if (instance.close && typeof instance.close === "function") {
                         const argumentsMetadata: TArgumentsMetadataCollection =
-                            Reflect.getOwnMetadata(argumentsKey, interceptor, "close") || {};
+                            getMetadata(argumentsKey, interceptor, "close") || {};
 
                         closeInterceptorHandlers.push(
                             Object.freeze({
@@ -1721,7 +1722,7 @@ export class Application<TRootClass extends Object = Object> {
         openInterceptorHandlers?: TOpenInterceptorHandlers;
         closeInterceptorHandlers?: TCloseInterceptorHandlers;
     }>) {
-        if (!Reflect.getOwnMetadataKeys(controllerConstructor).includes(controllerKey)) {
+        if (!hasMetadata(controllerKey, controllerConstructor)) {
             throw Error(`[${controllerConstructor.name}] is not a controller.`);
         }
 
@@ -1731,7 +1732,7 @@ export class Application<TRootClass extends Object = Object> {
             throw Error("Can not initialize controller.");
         }
 
-        const controllerMetadata: TControllerMetadata = Reflect.getOwnMetadata(
+        const controllerMetadata: TControllerMetadata = getMetadata(
             controllerKey,
             controllerConstructor
         ) || {
@@ -1936,7 +1937,7 @@ export class Application<TRootClass extends Object = Object> {
         webSocketHttpRouterGroup: HttpRouterGroup;
         webSocketRouterGroup: WebSocketRouterGroup;
     }> {
-        if (!Reflect.getOwnMetadataKeys(webSocketConstructor).includes(webSocketKey)) {
+        if (!hasMetadata(webSocketKey, webSocketConstructor)) {
             throw Error(`[${webSocketConstructor.name}] is not a websocket route.`);
         }
 
@@ -1946,7 +1947,7 @@ export class Application<TRootClass extends Object = Object> {
             throw Error("Can not initialize webSocket.");
         }
 
-        const webSocketMetadata: TWebSocketMetadata = Reflect.getOwnMetadata(
+        const webSocketMetadata: TWebSocketMetadata = getMetadata(
             webSocketKey,
             webSocketConstructor
         ) || {
