@@ -274,6 +274,38 @@ describe("webSocket origin", () => {
     });
 });
 
+describe("webSocket instances", () => {
+    test("each application uses its own instance", async () => {
+        let count = 0;
+
+        @WebSocketGateway({ prefix: "count" })
+        class CountSocket {
+            private readonly id = ++count;
+
+            @WebSocketEvent("open")
+            onOpen(@WebSocketConnection() connection: TConnection) {
+                connection.send(String(this.id));
+            }
+        }
+
+        @Module({ webSockets: [CountSocket] })
+        class CountModule {}
+
+        const apps = [await startApp(CountModule), await startApp(CountModule)];
+
+        try {
+            for (const [index, { webSocketUrl }] of apps.entries()) {
+                const { socket, next } = await connect(`${webSocketUrl}/count`);
+
+                expect(await next()).toBe(String(index + 1));
+                socket.close();
+            }
+        } finally {
+            apps.forEach((app) => app.stop());
+        }
+    });
+});
+
 describe("webSocket prefix", () => {
     test.each([":room", "*", "(a|b)", "{a}?"])("rejects dynamic prefix %s", async (prefix) => {
         @WebSocketGateway({ prefix })

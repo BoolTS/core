@@ -38,17 +38,19 @@ export class WebSocketRoute {
     }
 
     /**
-     * Binds the handler to the instance, if there is one, and exposes its metadata
+     * Binds the handler to the instance, if there is one, and exposes its metadata.
+     * The original metadata is not changed, because every application of the same class shares it.
      * @returns frozen metadata of the event handler
      */
     public execute(): Readonly<TWebSocketEventHandlerMetadata> {
-        if (this._context && typeof this.metadata.descriptor.value === "function") {
-            this.metadata.descriptor.value = this.metadata.descriptor.value.bind(this._context);
-        }
+        const { descriptor } = this.metadata;
 
         return Object.freeze({
             methodName: this.metadata.methodName,
-            descriptor: this.metadata.descriptor,
+            descriptor:
+                !this._context || typeof descriptor.value !== "function"
+                    ? descriptor
+                    : { ...descriptor, value: descriptor.value.bind(this._context) },
             arguments: this.metadata.arguments
         });
     }

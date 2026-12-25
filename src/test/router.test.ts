@@ -188,7 +188,7 @@ describe("HttpRouterGroup", () => {
 
         const aliases = ["a", "b", "v1.0", "a", "b", ":x", ":y", ":z(\\d+)", ":w?", "*"];
         const rareAliases = [...aliases, "(a|b)", "{a}?", "a-:u", ":t+", "..", "é", "%20", "a+b"];
-        const segments = ["a", "b", "v1.0", "1", "a-1", "a+b", "%20", "é", "..", "%2e", "", " ", "|", "a?", "a\\b"];
+        const segments = ["a", "b", "v1.0", "1", "a-1", "a+b", "%20", "é", "..", "%2e", "", " ", "|", "[1]", "^", "a|b", "a?", "a#b", "a\\b"];
         const methods = ["GET", "POST"] as const;
 
         let found = 0;

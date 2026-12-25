@@ -17,7 +17,7 @@ type TNode = {
 const STATIC_SEGMENT = /^[\w\-~.]+$/;
 const PARAMETER_SEGMENT = /^:[a-zA-Z]\w*$/;
 const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i;
-const PLAIN_PATH = /^[\w\-~.!$&'()*+,;=:@%/]*$/;
+const RESERVED_CHARACTER = /[\\?#\u0000-\u0020]/;
 
 /**
  * Creates an empty node
@@ -47,13 +47,13 @@ export class HttpRouteTree {
 
     /**
      * Finds the routes which may match a path.
-     * Returns every route when URLPattern would normalize the path (encoding, dot segments),
-     * because the tree compares segments as they are.
+     * Returns every route when URLPattern would change the segments of the path,
+     * such as dot segments, backslashes or spaces. The path of a parsed URL never needs this.
      * @param path path without duplicated, leading and trailing slashes
      * @returns routes which may match, in declared order
      */
     public candidates(path: string): ReadonlyArray<TEntry> {
-        if (!PLAIN_PATH.test(path) || DOT_SEGMENT.test(path)) {
+        if (RESERVED_CHARACTER.test(path) || DOT_SEGMENT.test(path)) {
             return this.#entries;
         }
 
