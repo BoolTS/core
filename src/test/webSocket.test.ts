@@ -205,7 +205,7 @@ describe("webSocket application", () => {
         });
 
         expect(calls).toHaveLength(1);
-        expect(calls[0]?.[0]).toMatchObject({ httpCode: 400, data: "mismatch" });
+        expect(calls[0]?.[1]).toMatchObject({ httpCode: 400, data: "mismatch" });
     });
 
     test("enforces guards before upgrading", async () => {

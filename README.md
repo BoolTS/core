@@ -349,6 +349,25 @@ class ChatGateway {
 export class ChatModule {}
 ```
 
+### Logging
+
+```typescript
+import { Logger } from "@bool-ts/core";
+
+const logger = new Logger("UserService");
+
+logger.log("User created");
+logger.warn("Slow query", { timeInMs: 420 });
+logger.error(new Error("Can not connect"));
+logger.debug("Cache miss");
+```
+
+```text
+[Bool] 4021  - 12/25/2026, 5:50:19 PM     LOG [UserService] User created
+```
+
+Colors stay on when logs go to a pipe or a file, such as in Docker or PM2. Set `NO_COLOR=1` to turn them off.
+
 ### Application options
 
 | Option | Description |
@@ -358,7 +377,7 @@ export class ChatModule {}
 | `config` | Config object, or a function that returns one |
 | `cors` | `origins`, `methods`, `headers`, `credentials`. All origins are allowed by default. `origins` also applies to WebSocket upgrades from browsers |
 | `static` | `path`, `headers`, `cacheTimeInSeconds` for static files. Every file in `path` is public, including hidden files, and is served before middlewares and guards |
-| `log` | HTTP `methods` to log |
+| `log` | HTTP `methods` to log, with the status, time and client address of each request |
 | `queryParser` | Options for [qs](https://github.com/ljharb/qs) |
 | `idleTimeoutInSeconds` | Idle connection timeout |
 | `pipelineStrategy` | `FIFO` (default) or `FILO` order for `middleware.end` and `interceptor.close` |

@@ -37,7 +37,7 @@ export const startApp = async (
 /**
  * Silence a console method while running a function, then return its calls
  */
-export const muteConsole = async (method: "error" | "info", run: () => unknown) => {
+export const muteConsole = async (method: "debug" | "error" | "info" | "warn", run: () => unknown) => {
     const spy = spyOn(console, method).mockImplementation(() => undefined);
 
     try {

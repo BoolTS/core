@@ -5,7 +5,7 @@ import "reflect-metadata";
 
 import Qs from "qs";
 
-import { Application } from "../entities";
+import { Application, Logger } from "../entities";
 
 export type TParamsType = Record<string, string>;
 
@@ -57,7 +57,7 @@ export const BoolFactory = async <T extends Object>(
 
         return app;
     } catch (error) {
-        options.debug && console.error(error);
+        options.debug && new Logger("Application").error(error);
         throw error;
     }
 };

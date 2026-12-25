@@ -335,7 +335,7 @@ describe("http application", () => {
         });
 
         expect(calls).toHaveLength(1);
-        expect((calls[0]?.[0] as Error).message).toBe(secret);
+        expect((calls[0]?.[1] as Error).message).toBe(secret);
     });
 
     test("sends details of unexpected errors in debug mode", async () => {
@@ -620,10 +620,17 @@ describe("logs", () => {
             const calls = await muteConsole("info", async () => {
                 await fetch(`${app.url}/v1/items/text`);
                 await fetch(`${app.url}/v1/items/1`, { method: "DELETE" });
+                await fetch(`${app.url}/v1/items/client-error`);
+                await fetch(`${app.url}/missing`);
             });
+            const lines = calls.map(([line]) => Bun.stripANSI(String(line)));
 
-            expect(calls).toHaveLength(1);
-            expect(String(calls[0]?.[0])).toContain("/v1/items/text");
+            expect(lines).toHaveLength(3);
+            expect(lines[0]).toMatch(
+                /^\[Bool\] \d+  - .+     LOG \[Http\] GET \/v1\/items\/text 200 \d+\.\d\dms \S+$/
+            );
+            expect(lines[1]).toContain("GET /v1/items/client-error 409");
+            expect(lines[2]).toContain("GET /missing 404");
         } finally {
             app.stop();
         }

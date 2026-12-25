@@ -43,11 +43,21 @@ describe("isWebSocketUpgrade", () => {
 });
 
 describe("ansiText", () => {
-    test("returns raw text without options and wraps text with codes", () => {
-        expect(ansiText("a")).toBe("a");
-        expect(ansiText("a", { bold: true, underline: true, color: "red" })).toBe(
-            "\x1b[1;4;38;5;196ma\x1b[0m"
-        );
+    test("uses basic codes without a terminal, unless NO_COLOR is set", () => {
+        const { NO_COLOR, TERM } = process.env;
+
+        try {
+            delete process.env["NO_COLOR"];
+            delete process.env["TERM"];
+
+            expect(ansiText("a", "red")).toBe("\x1b[31ma\x1b[39m");
+
+            process.env["NO_COLOR"] = "1";
+
+            expect(ansiText("a", "red")).toBe("a");
+        } finally {
+            Object.assign(process.env, { TERM: TERM ?? "", NO_COLOR: NO_COLOR ?? "" });
+        }
     });
 });
 

@@ -1,3 +1,4 @@
+import { Logger } from "../entities/logger";
 import { HttpClientError } from "./clientError";
 import { HttpServerError } from "./serverError";
 
@@ -19,6 +20,8 @@ export const httpMethods: Array<THttpMethods> = [
 export const httpMethodsStandardization = (method: string): method is THttpMethods =>
     !!httpMethods.find((httpMethod) => httpMethod === method);
 
+const logger = new Logger("Http");
+
 /**
  * Converts data to JSON.
  * Data which JSON does not support, such as BigInt or circular references, goes to the console.
@@ -30,7 +33,7 @@ const safeStringify = (data: unknown, fallback: unknown) => {
     try {
         return JSON.stringify(data);
     } catch (error) {
-        console.error(error);
+        logger.error(error);
 
         return JSON.stringify(fallback);
     }

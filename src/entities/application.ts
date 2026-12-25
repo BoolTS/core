@@ -81,10 +81,16 @@ import { Context } from "./context";
 import { HttpRouter } from "./httpRouter";
 import { HttpRouterGroup } from "./httpRouterGroup";
 import { Injector } from "./injector";
+import { Logger } from "./logger";
 import { ValidationFailed } from "./validationFailed";
 import { WebSocketRoute } from "./webSocketRoute";
 import { WebSocketRouter } from "./webSocketRouter";
 import { WebSocketRouterGroup } from "./webSocketRouterGroup";
+
+const requestLogger = new Logger("Http");
+const webSocketLogger = new Logger("WebSocket");
+const loaderLogger = new Logger("Loader");
+const moduleLogger = new Logger("Module");
 
 /**
  * Entry point of a Bool application.
@@ -251,18 +257,39 @@ export class Application<TRootClass extends Object = Object> {
     }
 
     /**
-     * Handles every request of the server: sets the CORS headers, checks the method,
+     * Receives every request of the server, and logs it when its method is in the log options
+     * @param request request to handle
+     * @param server Bun server which received the request
+     * @returns response of the request, or undefined when it is upgraded to a webSocket
+     */
+    async #rootFetch(request: Request, server: Server<TWebSocketUpgradeData>) {
+        const start = performance.now();
+        const response = await this.#handleRequest(request, server);
+
+        if (this.#resolutedOptions.allowLogsMethods.includes(request.method as THttpMethods)) {
+            this.#logRequest(
+                request,
+                server,
+                response?.status ?? 101,
+                performance.now() - start
+            );
+        }
+
+        return response;
+    }
+
+    /**
+     * Handles a request: sets the CORS headers, checks the method,
      * then goes to the preflight response, the webSocket upgrade, the static files or the controllers.
-     * Errors become JSON responses, and the request is logged when its method is in the log options.
+     * Errors become JSON responses.
      * A request with an invalid `Host` header gets a 400 response.
      * Unexpected errors go to the console, the client only sees their details in debug mode.
      * @param request request to handle
      * @param server Bun server which received the request
      * @returns response of the request, or undefined when it is upgraded to a webSocket
      */
-    async #rootFetch(request: Request, server: Server<TWebSocketUpgradeData>) {
+    async #handleRequest(request: Request, server: Server<TWebSocketUpgradeData>) {
         const {
-            allowLogsMethods,
             allowOrigins,
             allowMethods,
             allowHeaders,
@@ -283,8 +310,7 @@ export class Application<TRootClass extends Object = Object> {
             );
         }
 
-        const start = performance.now(),
-            url = new URL(request.url),
+        const url = new URL(request.url),
             origin = request.headers.get("origin") || "*",
             method = request.method.toUpperCase(),
             responseHeaders = new Headers();
@@ -398,7 +424,7 @@ export class Application<TRootClass extends Object = Object> {
             const isHttpError = error instanceof HttpClientError || error instanceof HttpServerError;
 
             if (this.options.debug || !isHttpError) {
-                console.error(error);
+                requestLogger.error(error);
             }
 
             return this.finalizeResponse(
@@ -409,104 +435,50 @@ export class Application<TRootClass extends Object = Object> {
                     responseHeaders
                 )
             );
-        } finally {
-            if (allowLogsMethods.includes(method as (typeof allowLogsMethods)[number])) {
-                const end = performance.now();
-                const responseStatus = context.get(responseStatusArgsKey, { isStatic: false });
-                const inferedResponseStatus =
-                    typeof responseStatus !== "number" || !responseStatus ? 0 : responseStatus;
-                const pathname = ansiText(url.pathname, { color: "blue" });
-                const convertedPID = `${Bun.color("yellow", "ansi")}${process.pid}`;
-                const convertedMethod = ansiText(` ${request.method} `, {
-                    color: "yellow",
-                    backgroundColor: "blue"
-                });
-                const convertedReqIp = ansiText(
-                    `${
-                        request.headers.get("x-forwarded-for") ||
-                        request.headers.get("x-real-ip") ||
-                        server.requestIP(request)?.address ||
-                        "<Unknown>"
-                    }`,
-                    {
-                        color: "yellow"
-                    }
-                );
-                const timeInMs = Math.round((end - start + Number.EPSILON) * 10 ** 2) / 10 ** 2;
-                const convertedTime = ansiText(
-                    ` ${timeInMs}ms `.padStart(10),
-                    (() => {
-                        if (timeInMs >= 500) {
-                            return {
-                                color: "white",
-                                backgroundColor: "red"
-                            };
-                        }
-                        if (timeInMs >= 300) {
-                            return {
-                                color: "black",
-                                backgroundColor: "yellow"
-                            };
-                        } else {
-                            return {
-                                color: "white",
-                                backgroundColor: "blue"
-                            };
-                        }
-                    })()
-                );
-                const convertedResponseStatus = ansiText(
-                    ` ${inferedResponseStatus} `.padStart(5),
-                    (() => {
-                        if (inferedResponseStatus >= 100 && inferedResponseStatus < 200)
-                            return {
-                                color: "white",
-                                backgroundColor: "cyan"
-                            };
-                        else if (inferedResponseStatus >= 200 && inferedResponseStatus < 300)
-                            return {
-                                color: "white",
-                                backgroundColor: "blue"
-                            };
-                        else if (inferedResponseStatus >= 300 && inferedResponseStatus < 400)
-                            return {
-                                color: "black",
-                                backgroundColor: "magenta"
-                            };
-                        else if (inferedResponseStatus >= 400 && inferedResponseStatus < 500)
-                            return {
-                                color: "black",
-                                backgroundColor: "yellow"
-                            };
-                        else if (inferedResponseStatus >= 500 && inferedResponseStatus < 600)
-                            return {
-                                color: "white",
-                                backgroundColor: "red"
-                            };
-                        else
-                            return {
-                                color: "black",
-                                backgroundColor: "gray"
-                            };
-                    })()
-                );
-
-                console.info(
-                    [
-                        `PID: ${convertedPID}`,
-                        `Method: ${convertedMethod}`,
-                        `Time: ${convertedTime}`,
-                        typeof responseStatus !== "number" || !responseStatus
-                            ? undefined
-                            : `Status: ${convertedResponseStatus}`,
-                        `IP: ${convertedReqIp}`,
-                        pathname
-                    ]
-                        .filter((x) => !!x)
-                        .join(" - ")
-                );
-            }
         }
+    }
+
+    /**
+     * Writes one line with the method, path, status, time and client address of a request
+     * @param request request which was handled
+     * @param server Bun server which received the request
+     * @param status status code of the response
+     * @param time handling time in milliseconds
+     */
+    #logRequest(
+        request: Request,
+        server: Server<TWebSocketUpgradeData>,
+        status: number,
+        time: number
+    ) {
+        const pathname = URL.canParse(request.url) ? new URL(request.url).pathname : request.url;
+        const address =
+            request.headers.get("x-forwarded-for") ||
+            request.headers.get("x-real-ip") ||
+            server.requestIP(request)?.address ||
+            "<Unknown>";
+
+        requestLogger.log(
+            [
+                ansiText(request.method, "cyan"),
+                pathname,
+                ansiText(
+                    String(status),
+                    status >= 500
+                        ? "red"
+                        : status >= 400
+                          ? "yellow"
+                          : status >= 300
+                            ? "cyan"
+                            : "green"
+                ),
+                ansiText(
+                    `${time.toFixed(2)}ms`,
+                    time >= 500 ? "red" : time >= 300 ? "yellow" : "gray"
+                ),
+                ansiText(address, "gray")
+            ].join(" ")
+        );
     }
 
     /**
@@ -564,7 +536,7 @@ export class Application<TRootClass extends Object = Object> {
                 const handlerMetadata = webSocketsMap.get(pathnameKey);
 
                 if (!handlerMetadata) {
-                    console.error(error);
+                    webSocketLogger.error(error);
 
                     return;
                 }
@@ -589,7 +561,7 @@ export class Application<TRootClass extends Object = Object> {
 
                 await handlerMetadata.descriptor.value(...args);
             } catch (handlerError) {
-                console.error(handlerError);
+                webSocketLogger.error(handlerError);
             }
         };
 
@@ -1257,24 +1229,14 @@ export class Application<TRootClass extends Object = Object> {
                     try {
                         const result = await func({ config });
 
-                        console.info(
-                            `${ansiText(" INFO ", {
-                                color: "white",
-                                backgroundColor: "blue",
-                                bold: true
-                            })} Loader [${key}] initialized successfully.`
-                        );
+                        loaderLogger.log(`Loader [${key}] initialized successfully.`);
 
                         return result;
                     } catch (error) {
-                        console.error(
-                            `${ansiText(" WARN ", {
-                                color: "yellow",
-                                backgroundColor: "red",
-                                bold: true
-                            })} Loader [${key}] initialization failed.`
+                        loaderLogger.error(
+                            `Loader [${key}] initialization failed.`,
+                            ...(options.debug ? [error] : [])
                         );
-                        options.debug && console.error(error);
                         throw error;
                     }
                 });
@@ -1427,9 +1389,7 @@ export class Application<TRootClass extends Object = Object> {
                         webSocketRouterGroup: webSocketRouterGroup
                     });
                 } catch (error: unknown) {
-                    console.group(`Can not resolve module: [${module.name}].`);
-                    console.error(error);
-                    console.groupEnd();
+                    moduleLogger.error(`Can not resolve module: [${module.name}].`, error);
                     throw error;
                 }
             }
@@ -1554,24 +1514,14 @@ export class Application<TRootClass extends Object = Object> {
                     try {
                         const result = await func({ config });
 
-                        console.info(
-                            `${ansiText(" INFO ", {
-                                color: "white",
-                                backgroundColor: "blue",
-                                bold: true
-                            })} Loader [${key}] initialized successfully.`
-                        );
+                        loaderLogger.log(`Loader [${key}] initialized successfully.`);
 
                         return result;
                     } catch (error) {
-                        console.error(
-                            `${ansiText(" WARN ", {
-                                color: "yellow",
-                                backgroundColor: "red",
-                                bold: true
-                            })} Loader [${key}] initialization failed.`
+                        loaderLogger.error(
+                            `Loader [${key}] initialization failed.`,
+                            ...(options.debug ? [error] : [])
                         );
-                        options.debug && console.error(error);
                         throw error;
                     }
                 });
@@ -1930,7 +1880,7 @@ export class Application<TRootClass extends Object = Object> {
                 throw error;
             }
 
-            console.error(error);
+            requestLogger.error(error);
 
             throw new HttpServerError({
                 httpCode: 500,
@@ -2092,7 +2042,7 @@ export class Application<TRootClass extends Object = Object> {
                     context: context
                 } as TEndMiddlewaresPipe & { context: Context });
             } catch (error) {
-                console.error(error);
+                requestLogger.error(error);
             }
         }
     }

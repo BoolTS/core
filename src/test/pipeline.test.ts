@@ -244,7 +244,7 @@ describe("closing steps of a failed request", () => {
                 expect((await fetch(app.url)).status).toBe(500)
             );
 
-            return calls.map(([error]) => (error as Error).message);
+            return calls.map(([, error]) => (error as Error).message);
         } finally {
             app.stop();
         }

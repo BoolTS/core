@@ -1,6 +1,8 @@
 import type { TArgumentsMetadataCollection } from "../decorators/arguments";
 import type { THttpMethods } from "../http";
 
+import { Logger } from "./logger";
+
 export type THttpRouteModel<T = unknown> = Readonly<{
     class: new (...args: Array<unknown>) => T;
     funcName: string | symbol;
@@ -9,6 +11,8 @@ export type THttpRouteModel<T = unknown> = Readonly<{
 }>;
 
 const BASE_URL = "https://www.booljs.com";
+
+const logger = new Logger("Router");
 
 /**
  * One HTTP path, with one handler for each method
@@ -48,7 +52,7 @@ export class HttpRoute {
                 baseURL: BASE_URL
             });
         } catch (error) {
-            console.error(error);
+            logger.error(error);
 
             return false;
         }
@@ -88,7 +92,7 @@ export class HttpRoute {
                 model: model
             });
         } catch (error) {
-            console.error(error);
+            logger.error(error);
 
             return null;
         }
